@@ -1,7 +1,7 @@
 // High-resolution stills and social images:  node tools/dev/stills.mjs [url]
 import { launch } from './browser.mjs'; import { mkdirSync, writeFileSync } from 'node:fs';
 const url = process.argv[2] ?? 'http://localhost:8787/', O = 'release/media/screenshots'; mkdirSync(O, { recursive: true });
-const b = await launch(1920, 1080), ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.75 }), p = await ctx.newPage(); await p.addInitScript(() => { localStorage.setItem('lb.met', 'true'); });
+const b = await launch(1920, 1080), ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: +(process.env.LB_DPR ?? 1.75) }), p = await ctx.newPage(); await p.addInitScript(() => { localStorage.setItem('lb.met', 'true'); sessionStorage.setItem('lb.force', '1'); });
 await p.goto(url, { waitUntil: 'commit' }); await p.waitForFunction(() => window.lb?.app && !document.querySelector('.boot'), null, { timeout: 90000 }); await p.evaluate(() => { lb.e.pxBudget = 1e9; lb.e.setQuality('high'); lb.e.auto = false; lb.e.post.dof = 0.7; }); await p.waitForTimeout(9000);
 const only = process.argv[3];
 const shot = async (n, { pose, light = null, preview = null, ui = false, glyphs = false, labels = false, js = '', follow = null, xray = 0, wait = 3000 }) => {
@@ -11,16 +11,14 @@ const shot = async (n, { pose, light = null, preview = null, ui = false, glyphs 
   await p.waitForTimeout(1500); await p.waitForFunction(() => lb.e.city.pending === 0 && lb.e.city.stats().queue === 0, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(wait);
   if (ui || labels) { const f = `${O}/${n}.png`; await p.screenshot({ path: f, timeout: 60000 }); } else { const u = await p.evaluate(() => { lb.e.frame(0.001, performance.now()); return lb.e.canvas.toDataURL('image/png'); }); writeFileSync(`${O}/${n}.png`, Buffer.from(u.split(',')[1], 'base64')); } console.log(n);
 };
-await shot('01-skyline-golden-hour', { pose: { x: 260, z: -400, dist: 4300, az: 58, tilt: 23 }, light: 15.2 });
-await shot('02-night-downtown', { pose: { x: 750, z: -450, dist: 4300, az: 262, tilt: 20 }, light: 18.6 });
-await shot('03-back-bay-night', { pose: { x: -1500, z: 500, dist: 3000, az: 70, tilt: 30 }, light: 19 });
-await shot('04-underground', { pose: { x: 250, z: -220, dist: 4200, az: 348, tilt: 42 }, light: 13.2, xray: 1 });
-await shot('05-zakim', { pose: { x: -150, z: -1420, dist: 1250, az: 165, tilt: 21 }, light: 15 });
-await shot('06-snow-beacon-hill', { pose: { x: -350, z: -300, dist: 1700, az: 35, tilt: 29 }, light: 11.2, preview: 'snow', wait: 9000 });
-await shot('07-autumn-common', { pose: { x: -650, z: -60, dist: 1500, az: 62, tilt: 27 }, light: 15, preview: 'autumn' });
-// 08 and 09 are frames from the film, where the vehicle was filmed in motion
-await shot('10-greater-boston-night', { pose: { x: 1500, z: 0, dist: 60000, az: 350, tilt: 55 }, light: 18.6 });
-await shot('11-fenway', { pose: { x: -3020, z: 990, dist: 1450, az: 40, tilt: 33 }, light: 15 });
-await shot('12-app-live', { pose: { x: 260, z: -400, dist: 4300, az: 58, tilt: 24 }, light: null, ui: true, glyphs: true, labels: true });
-await shot('13-app-station', { pose: { x: 560, z: 420, dist: 1900, az: 350, tilt: 36 }, ui: true, glyphs: true, labels: true, light: null, js: "lb.app.select({t:'entity',id:'mbta-stations:place-sstat'})", wait: 5000 });
+// clear-sky previews say so in their captions; 'live' shots keep the real weather
+const CLEAR = "lb.clock.weather = () => ({ cloud: 0.15, tempC: 28, wx: 'clear', windMps: 3, windDir: 150, visibilityM: 30000 })";
+await shot('01-sugarloaf-golden-hour', { pose: { x: 300, z: 4200, dist: 4800, az: 315, tilt: 19 }, light: 17.9, js: CLEAR });
+await shot('02-copacabana-night', { pose: { x: -1500, z: 7000, dist: 3600, az: 315, tilt: 24 }, light: 19.9, js: CLEAR });
+await shot('03-cristo-redentor', { pose: { x: -3857, z: 4994, dist: 1100, az: 250, tilt: 16 }, light: 16.5, js: CLEAR });
+await shot('04-centro-night', { pose: { x: -600, z: -450, dist: 3600, az: 290, tilt: 30 }, light: 20.2, js: CLEAR });
+await shot('05-lagoa-ipe-bloom', { pose: { x: -4030, z: 7330, dist: 3000, az: 300, tilt: 30 }, light: 15.5, preview: 'spring', js: CLEAR });
+await shot('06-rio-niteroi-bridge', { pose: { x: 2500, z: -4500, dist: 7000, az: 60, tilt: 22 }, light: 17.6, js: CLEAR });
+await shot('07-whole-city-night', { pose: { x: -24000, z: 3000, dist: 60000, az: 350, tilt: 50 }, light: 20, js: CLEAR });
+await shot('12-app-live', { pose: { x: 300, z: 4200, dist: 4800, az: 315, tilt: 20 }, light: null, ui: true, glyphs: true, labels: true, js: 'delete lb.clock.weather' });
 await b.close();

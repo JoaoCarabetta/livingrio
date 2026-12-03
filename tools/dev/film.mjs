@@ -1,4 +1,5 @@
 // Records the film: real data captured live for ~95 s, then rendered frame by frame on a virtual clock.
+// Living Rio: the cast and camera moves below are still the upstream Boston film (rail, Logan, snow); they need Rio shots (see ROADMAP).
 // Scenic shots grab the canvas; the "demo" shot drives the real interface with a drawn cursor and is captured as page screenshots.
 //   node tools/dev/film.mjs <ffmpeg> [fps=60] [url] [only-shot-regex] [dpr=2]
 import { launch } from './browser.mjs'; import { spawn } from 'node:child_process'; import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
-import { bostonTime, csv, defineAdapter, distM, ical, plain, redact, ts, xmlAll } from '../server/src/core/adapter.ts';
+import { cityTime, csv, defineAdapter, distM, ical, plain, redact, ts, xmlAll } from '../server/src/core/adapter.ts';
 import { GridIndex } from '../server/src/core/spatial.ts';
 import { Store } from '../server/src/core/store.ts';
 import { Runner } from '../server/src/core/runtime.ts';
@@ -12,15 +12,15 @@ const ent = (id: string, o: Partial<Entity> = {}): Entity => ({ id, kind: 'bus',
 const evt = (id: string, o: Partial<CityEvent> = {}): CityEvent => ({ id, kind: '311', source: 's', title: id, t: 1, severity: 0, basis: 'observed', props: {}, ...o });
 
 describe('helpers', () => {
-  it('parses times in Boston across DST', () => {
-    expect(bostonTime('2026-11-30 19:05')).toBe(Date.parse('2026-11-30T19:05:00-05:00'));
-    expect(bostonTime('2026-07-04T21:30:00')).toBe(Date.parse('2026-07-04T21:30:00-04:00'));
+  it('parses wall-clock times in Rio (UTC-3, no daylight saving since 2019)', () => {
+    expect(cityTime('2026-11-30 19:05')).toBe(Date.parse('2026-11-30T19:05:00-03:00'));
+    expect(cityTime('2026-07-04T21:30:00')).toBe(Date.parse('2026-07-04T21:30:00-03:00'));
     expect(ts(1796069521)).toBe(1796069521000); expect(ts('nope')).toBeUndefined();
   });
   it('reads CSV with quotes, commas and newlines', () => expect(csv('a,b\r\n"x, ""y""","1\n2"\n')).toEqual([{ a: 'x, "y"', b: '1\n2' }]));
   it('reads folded iCal', () => { const [e] = ical('BEGIN:VEVENT\r\nSUMMARY:Long\r\n  name\\, yes\r\nDTSTART:20261201T000000Z\r\nEND:VEVENT'); expect(e.summary).toBe('Long name, yes'); expect(e.start).toBe(Date.UTC(2026, 11, 1)); });
   it('strips markup', () => { expect(plain('<b>Hi</b><script>x()</script> &amp; bye')).toBe('Hi & bye'); expect(xmlAll('<a x="1">q</a><a/>', 'a').length).toBe(2); });
-  it('redacts personal details but not ordinary words', () => { expect(redact('call 617-555-1234 or a@b.co')).toBe('call [phone] or [email]'); expect(redact('REGATTA on the plate glass')).toBe('REGATTA on the plate glass'); expect(redact('license plate: 4ABC12')).toContain('[plate]'); });
+  it('redacts personal details but not ordinary words', () => { expect(redact('call 617-555-1234 or a@b.co')).toBe('call [phone] or [email]'); expect(redact('REGATTA on the plate glass')).toBe('REGATTA on the plate glass'); expect(redact('license plate: 4ABC12')).toContain('[plate]'); expect(redact('ligue (21) 98765-4321, placa RIO2A18')).toBe('ligue [phone], [plate]'); expect(redact('CPF 123.456.789-09')).toBe('CPF [cpf]'); });
 });
 
 describe('spatial index', () => {

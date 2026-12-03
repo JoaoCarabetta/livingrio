@@ -2,49 +2,47 @@
 
 ## Highest value next
 
-1. **MassDOT work-zone and TomTom keys** (free). Highway work zones, incidents and observed speeds. Traffic density and the
-   closure rules already consume them.
-2. **2021 LiDAR** (USGS MA_CentralEastern, on AWS). Replaces 2013-14 heights and trees outside Boston.
-3. **Power outages for Boston.** Nothing lawful and public covers Eversource today. ODIN carries National Grid only and is frozen.
-4. **Permissions worth asking for:** Amtraker, Massport (cruise and Conley schedules, Logan parking), MassDOT GoTime and cameras,
-   NHL and MLB feeds, adsb.fi for public hosting.
+1. **Live rail and ferries.** Ask MetrôRio, VLT Carioca, SuperVia and CCR Barcas for a GTFS-realtime feed or permission to use their
+   apps' positions. The lines are already baked and the fleet code already runs trains underground.
+2. **A measured tide.** The Marinha's Ilha Fiscal gauge, or the GLOSS station data, would replace the modelled sea level.
+3. **Newer building heights.** The IPP survey dates from 2013. Newer towers in Barra, Porto Maravilha and the Zona Oeste could come
+   from Overture where it is taller, or from the IPP's 2019 LiDAR surface model if it is published.
+4. **More aircraft.** A public ADS-B receiver near Santos Dumont would fill the low approaches over the bay that community
+   receivers miss today.
+5. **TomTom or HERE keys** (free tiers). Road speeds and incidents; the closure rule already consumes them.
 
 ## Look
 
-- Verify the renderer on Safari, Firefox and integrated GPUs. So far it has been seen in Chrome on Linux and Windows (Direct3D)
-  with discrete GPUs, and on one phone.
+- Verify the renderer on Safari, Firefox and integrated GPUs.
+- More bare granite: OSM maps only part of the rock faces, so some cliffs on Dois Irmãos, Pedra da Gávea and the Tijuca massif
+  still read as lawn.
+- Favela fabric: denser, smaller and more varied roofs where the IPP marks it, and their own light at night.
+- Calçadão patterns on the Copacabana and Ipanema promenades; the Arcos da Lapa as arches rather than a block.
 - Anti-aliased ribbons for flight and vessel trails; they are one-pixel lines today.
-- Ground in the reflection pass, so quays and parks mirror too, not only buildings, bridges, lamps and vessels.
-- More landmark materials (Custom House clock, Fenway's wall, Bunker Hill Monument) and a few hand-made roofs.
-- Temporal anti-aliasing would let the scene render at a lower internal resolution on very large displays.
 
 ## Depth
 
-- 3D cars near the camera, following lanes across intersections.
-- Real street-tree species (Boston and Cambridge publish them) for species-true autumn colour.
-- Bathymetry under the harbor and tidal flats that dry at low water.
-- Bespoke models for landmarks that the city model simplifies; stadium floodlights and crowds.
-- Bus predictions, vehicle history ribbons, per-route pages.
-- Building age, zoning and permit history as a time slider over the physical city.
-- Sound: an optional ambient mix driven by weather, harbor and traffic.
+- Bathymetry under Guanabara Bay, and surf on the ocean beaches driven by the marine swell.
+- Real street-tree species, if the city publishes a tree inventory, for flowering in season (ipê, flamboyant, jacaranda).
+- Bus predictions at stops, vehicle history ribbons, per-route pages.
+- The Carnaval calendar: blocos and the Sambódromo parades as scheduled events.
+- Sound: an optional ambient mix driven by weather, sea and traffic.
 
 ## Breadth
 
-- BU, Berklee, MFA, ICA, BSO and Museum of Science calendars have no usable feed today; re-check periodically.
-- The "verified, not integrated" table in DATA_SOURCES.md is the queue.
-- GTFS-realtime for more regional operators if they publish it.
+- The Centro de Operações Rio (COR) alert stages and the Alerta Rio rain gauges, if an open feed can be agreed.
+- The "not integrated" rows in DATA_SOURCES.md are the queue.
 
 ## Engineering
 
 - WebGPU back end once it earns its place.
-- Real-device testing on integrated GPUs, iOS and Android. Measured so far: a laptop RTX 3060 and phone emulation, plus one
-  phone tried by hand.
+- Real-device testing on integrated GPUs, iOS and Android.
 - Accessibility: the feed, search and panels are keyboard reachable; the scene itself needs a described-list alternative.
+- `tools/dev/film.mjs` still holds the upstream's Boston shot list; it needs Rio shots before it can make a preview film.
 
 ## Known weaknesses
 
-- Vehicles run one reporting interval behind reality (5 to 20 seconds for the MBTA), by design.
+- Vehicles run one reporting interval behind reality, by design.
 - Flight origin and destination come from community schedules and are sometimes wrong.
-- Some venue coordinates are address-level and capacities are unverified.
 - Cameras shared by link reopen the view but not the selected object.
-- Adapters for paid or keyed services have not run against their live authenticated endpoints.
+- Adapters for keyed services have not run against their live authenticated endpoints.

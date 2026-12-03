@@ -1,56 +1,57 @@
-# Living Boston
+# Living Rio
 
-**A live, three-dimensional miniature of Greater Boston, in the browser.** Trains, buses, ships and planes move where they really are.
-The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
+**A live, three-dimensional miniature of Rio de Janeiro, in the browser.** Buses, BRT, ships and planes move where they really are.
+Sugarloaf throws its shadow across Botafogo at the real hour. Clouds and rain follow the airport reports.
 
-**See it live: [boston.pja.fyi](https://boston.pja.fyi)**
+![Pão de Açúcar, Botafogo and Flamengo at golden hour](docs/media/sugarloaf.jpg)
 
-![Downtown Boston, the harbor and Logan at golden hour](docs/media/skyline.jpg)
-
-It began as a question: what would a city look like if its open data were not a dashboard but a place? Boston publishes its buildings in
-3D, its trains by the second, its potholes, permits and tides. Living Boston puts them in one scene you can look at for an hour. It is
-an independent experiment built with AI-assisted development.
+Living Rio is a fork of [Living Boston](https://github.com/RealMithrandir/living-boston) by RealMithrandir (MIT), rebuilt for Rio de Janeiro:
+the same renderer and live engine, with a new bake from Rio's open data and new adapters for Rio's feeds. It is an independent experiment
+built with AI-assisted development. The interface is in English; places keep their Portuguese names.
 
 | | |
 |---|---|
-| ![Back Bay after dark](docs/media/night.jpg) | ![A JetBlue A320 near Logan](docs/media/logan.jpg) |
-| ![Trains in the tunnels under downtown](docs/media/underground.jpg) | ![Snow preview over Beacon Hill](docs/media/snow.jpg) |
+| ![Copacabana after dark](docs/media/copacabana-night.jpg) | ![Cristo Redentor on Corcovado](docs/media/cristo.jpg) |
+| ![Centro and the bay at night](docs/media/centro-night.jpg) | ![Ipê bloom preview over the Lagoa](docs/media/lagoa-ipe.jpg) |
 
 ## What it does
 
-- **A real city.** 116,000 buildings and bridges from Boston's official 3D model, 640,000 more across the metro, raised with LiDAR.
-  Two million trees stand where LiDAR saw canopy. Terrain, coast, streets and 74,000 street lamps are in their places.
-- **Real motion.** 700 to 900 MBTA vehicles, aircraft, ships, ferries and shuttles on a weekday, snapped to their tracks and routes
-  and moved smoothly. Follow any of them. Go underground and watch the subway.
-- **Real conditions.** Sun, moon, cloud, rain, snow, visibility, wind, waves and tide shape the scene. At night the harbor
-  and the Charles reflect the actual skyline, light by light.
-- **A city that notices things.** A rules engine reads across sources: *"Gale warning until Mon 10:00 PM coincides with 5 fallen-tree
-  reports."* Each note says whether it is observed, a correlation or an inference, and what it rests on.
-- **Breadth.** About 150 sources working with no keys: transit alerts and elevators, Bluebikes, 311, permits, development, museum nights, home games,
-  buoys, river gauges, whale-listening hydrophones, satellite passes, earthquakes, webcams.
-- **Also:** 48 hours of playback, search, neighborhoods, saved and shareable views, weather and time previews, ambient mode, source health.
+- **A real city.** About 3.4 million buildings and building parts: the city's own survey from Instituto Pereira Passos inside the
+  municipality, Overture beyond it across Niterói, the Baixada and São Gonçalo. Terrain from the city's 2019 LiDAR elevation model, so
+  Corcovado, Pedra da Gávea and the Tijuca massif stand at their true heights. 1.6 million trees where satellite canopy height saw them.
+  Coast, lagoons, streets, rail and 162 neighbourhoods in their places.
+- **Real motion.** About 2,600 municipal buses and 180 BRT articulated buses from the city's GPS feed, ships in Guanabara Bay from AIS,
+  aircraft at Santos Dumont and Galeão, all snapped to their routes and moved smoothly. Follow any of them.
+- **Real conditions.** Sun, moon, cloud, rain, visibility and wind come from the Santos Dumont and Galeão METARs and Open-Meteo.
+  At night the bay and the Lagoa reflect the actual skyline.
+- **A city that notices things.** A rules engine reads across sources: heavy rain, a ressaca swell, a cargo ship under way in the bay,
+  an unusual aircraft on approach, a thin BRT service, empty bike docks. Each note says whether it is observed, a correlation or an inference, and what it rests on.
+- **Breadth.** Bike Itaú docks, iNaturalist sightings, satellite passes, earthquakes, Argo floats, radiosondes, internet routing and
+  more: 27 live sources working with no keys.
+- **Also:** 48 hours of playback, search, neighbourhoods, saved and shareable views, weather and season previews (ipê bloom, dry
+  season, summer storms), ambient mode, source health.
 
 Every item shows its source, its age, and whether it is *observed, estimated, scheduled, historical* or *simulated*.
 
 ## Run it
 
-Needs Node 20 or newer.
+Needs Node 20 or newer, and for the city bake [uv](https://docs.astral.sh/uv/), curl, about 6 GB of disk and 12 GB of memory.
 
 ```sh
-git clone https://github.com/RealMithrandir/living-boston && cd living-boston
+git clone <this repository> living-rio && cd living-rio
 npm install
-sh tools/get-city.sh     # 196 MB of baked city, checksum verified
+npm run bake             # builds the city from public sources, about 40 minutes on 4 cores
 npm run build
 npm start                # http://localhost:8787
 ```
 
+There is no downloadable Rio city release yet, so the first run needs the bake. It fetches OpenStreetMap, Overture, the IPP building
+survey and elevation model, Meta's canopy height and the SMTR timetable (about 4 GB in `.geo/`) and writes 330 MB of tiles to
+`web/public/city`. Once you have baked it, `sh tools/pack-city.sh` packs it for `tools/get-city.sh` to download elsewhere.
+
 No keys are needed. `npm run dev` gives hot reload on port 5173.
 
-**Rebuild the city yourself** instead of downloading it: `npm run bake`. It fetches OpenStreetMap, Overture, the City's 3D
-scene layer and USGS LiDAR (about 3 GB), and takes about 15 minutes and 10 GB of memory. Needs [uv](https://docs.astral.sh/uv/).
-
-**Deploy it** on a small server with Docker and Cloudflare: [docs/DEPLOY.md](docs/DEPLOY.md). Measured: 400 live viewers use under 7% of one
-core and 120 MB of memory.
+**Deploy it** on a small server with Docker and Cloudflare: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## How it works
 
@@ -58,7 +59,7 @@ core and 120 MB of memory.
  public sources ──► adapters ──► store ──► one shared stream ──► browser
                        │           ├──► rules ──► observations
                        │           └──► SQLite history
- OSM · 3D model · LiDAR ──► bake ──► 206 MB of compressed tiles ──► browser
+ IPP · OSM · Overture · canopy ──► bake ──► 330 MB of compressed tiles ──► browser
 ```
 
 Three.js with hand-written shaders, one Node process, SQLite, server-sent events. No map library, no UI framework, no external
@@ -67,14 +68,16 @@ services. Each source is one small file; adding one needs no core changes. Detai
 
 ## Data
 
-430 sources were investigated and recorded, including the ones that did not work out: [DATA_SOURCES.md](DATA_SOURCES.md). The main ones are the
-City of Boston, MBTA, OpenStreetMap, Overture, USGS, NOAA and the National Weather Service, adsb.fi and adsb.lol, Open-Meteo,
-Open Waters AIS, Bluebikes, Cambridge and Somerville, iNaturalist and WHOI. Licenses and attribution: [DATA_LICENSES.md](DATA_LICENSES.md).
+The main sources are Instituto Pereira Passos (Data.Rio), the Secretaria Municipal de Transportes (SMTR) GPS and GTFS feeds,
+OpenStreetMap, Overture, Meta and WRI canopy height, the DECEA METARs via NOAA's Aviation Weather Center, Open-Meteo,
+Open Waters AIS, adsb.fi and adsb.lol, Bike Itaú, iNaturalist, CelesTrak, RIPE NCC and USGS. Every source that was considered,
+including the ones that are not integrated yet and why: [DATA_SOURCES.md](DATA_SOURCES.md). Licences and attribution:
+[DATA_LICENSES.md](DATA_LICENSES.md).
 
-Free keys add more. Copy `.env.example` to `.env`: MassDOT for work zones, TomTom for road speeds, and an MBTA key for a higher request
-limit. The work zone and road speed adapters are written but have not yet run against their live services.
+Free keys add more. Copy `.env.example` to `.env`: TomTom or HERE for road speeds and incidents, an Open Waters token for higher AIS
+limits. The keyed adapters are written but have not yet run against their live services.
 
-Privacy by design: no 311 text or photos, crime and fire records only as day-old aggregates, and no military, police, medical or
+Privacy by design: no personal data, no free text from the public without redaction, and no military, police, medical or
 privacy-flagged aircraft.
 
 ## Using it
@@ -84,20 +87,25 @@ Drag to pan, right-drag to turn and tilt, scroll to zoom. On touch, pinch and tw
 
 ## Known limits
 
-- An alpha. Tuned on a desktop GPU and tried in Chrome on Linux and Windows and on a phone. Safari, Firefox and integrated graphics
-  get lighter settings but little real testing. Settings shows which GPU and quality tier are in use. On a laptop with two GPUs, make sure the browser uses the fast one.
-- Street cars, lit windows and some lamps are simulated. Tree species and small roofs outside Boston are stylized.
-- MBTA vehicles run 5 to 20 seconds behind, by design. Flight routes come from community schedules and can be wrong.
-- Outside Boston and Cambridge, heights date from 2013–14 LiDAR.
-- Ships are heard by volunteer receivers on shore, so coverage of the harbor varies and a vessel can drop out for a while.
-- No road speeds or work zones without keys, and no power outages for Boston without a better source.
+- An alpha. Tested here in software rendering (SwiftShader) and in the upstream's GPU work; Safari, Firefox and integrated graphics
+  get lighter settings but little real testing.
+- **No live metro, VLT or SuperVia trains.** No public real-time feed was found for any of them. Their lines are drawn; the trains
+  are not. CCR Barcas ferries appear only when their AIS is heard. The registry records each as unavailable.
+- **The sea level is modelled** (Open-Meteo Marine) and marked estimated: no open real-time feed was found for the Ilha Fiscal gauge.
+- **Few aircraft.** Community ADS-B receivers around Rio are sparse, so many flights are missed, especially low over the bay.
+- Building heights come from the IPP survey of 2013 (with later updates in places); newer towers in Barra and Porto Maravilha may be
+  missing or short. Outside the city, heights are Overture's estimates.
+- Street lamps, lit windows and street cars are simulated. Tree species are stylized.
+- Open-Meteo and pt.wikipedia limit requests per address; a shared server can hit those limits, and those panels then go stale.
+- Vehicles run one reporting interval behind reality, by design.
 
 More in [ROADMAP.md](ROADMAP.md).
 
 ## Development
 
-`npm test` · `npm run typecheck` · `npm run probe -- '^mbta' 20` runs adapters against the real feeds · `npm run registry` rewrites the
-source report from a running server · `tools/dev/` has screenshot, load, soak and film tools (Chromium via `npx playwright install chromium`).
+`npm test` · `npm run typecheck` · `npm run probe -- '^rio' 20` runs adapters against the real feeds · `npm run registry` rewrites the
+source report from a running server · `tools/dev/` has screenshot, load, soak and film tools (Chromium via `npx playwright install chromium`,
+or point `LB_CHROME` at an existing one).
 
-Code is [MIT](LICENSE). Data keeps its own licenses. Not affiliated with or endorsed by the MBTA, the City of Boston or any data provider.
-Not for navigation or safety decisions.
+Code is [MIT](LICENSE), as upstream. Data keeps its own licences. Not affiliated with or endorsed by the Prefeitura do Rio de Janeiro,
+SMTR, IPP, any transit operator or any data provider. Not for navigation or safety decisions.

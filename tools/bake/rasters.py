@@ -1,4 +1,5 @@
-"""Mosaic USGS rasters into the local frame: hag2.npy (uint16 dm, 2 m), dtm10.npy (float32 m, 10 m), height.npy (grid nodes)."""
+"""Mosaic rasters into the local frame: dtm10.npy (float32 m, 10 m) from the IPP 2019 LiDAR terrain model,
+hag2.npy (uint16 dm, 2 m) from Meta's 1 m global canopy height map (trees only; no building or bridge returns)."""
 import sys, glob, numpy as np, rasterio, time
 from rasterio.warp import reproject, Resampling, transform_bounds
 from rasterio.transform import Affine
@@ -28,8 +29,9 @@ t = time.time()
 w, h, _ = grid(10)
 dtm = np.full((h, w), np.nan, 'f4')
 def put(d, s, b):
-    v = np.isfinite(b) & (b > -15) & (b < 300); d[s] = np.where(v, b, d[s])
-mosaic(src + '/*dtm*.tif', 10, dtm, put, Resampling.average)
+    # Pico da Tijuca is 1021 m; the IPP tiles carry a few deep negative spikes
+    v = np.isfinite(b) & (b > -15) & (b < 1100); d[s] = np.where(v, b, d[s])
+mosaic(src + '/dem/*.tif', 10, dtm, put, Resampling.average)
 print('dtm', dtm.shape, np.isfinite(dtm).mean(), np.nanpercentile(dtm, [0, 1, 50, 99, 100]), time.time() - t, flush=True)
 np.save(out + '/dtm10.npy', dtm)
 w, h, _ = grid(2)
@@ -37,6 +39,6 @@ hag = np.lib.format.open_memmap(out + '/hag2.npy', mode='w+', dtype='u2', shape=
 def puth(d, s, b):
     v = np.isfinite(b) & (b > -3) & (b < 260)
     cur = d[s]; new = (np.clip(np.where(v, b, 0), 0, 6000) * 10).astype('u2'); d[s] = np.where(v & (cur == 65535), new, cur)
-mosaic(src + '/*hag*.tif', 2, hag, puth, Resampling.nearest)
+mosaic(src + '/chm/*.tif', 2, hag, puth, Resampling.max)
 hag.flush()
 print('hag', hag.shape, (hag[::10, ::10] != 65535).mean(), time.time() - t)

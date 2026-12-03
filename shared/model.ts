@@ -167,8 +167,10 @@ export interface Delta {
   health?: SourceHealth[];
 }
 
-/** Greater Boston: everything we ingest is clipped to this unless it is sky or sea context. */
-export const BOUNDS = { south: 42.15, west: -71.34, north: 42.58, east: -70.74 } as const;
-export const CENTER = { lat: 42.3554, lon: -71.0605 } as const;
+/** Rio de Janeiro and Niterói: everything we ingest is clipped to this unless it is sky or sea context. */
+export const BOUNDS = { south: -23.09, west: -43.80, north: -22.74, east: -43.00 } as const;
+export const CENTER = { lat: -22.9068, lon: -43.1729 } as const;
+/** The city's clock. Brazil has had no daylight saving time since 2019. */
+export const TZ = 'America/Sao_Paulo';
 export const inBounds = (lat: number, lon: number, pad = 0) =>
   lat >= BOUNDS.south - pad && lat <= BOUNDS.north + pad && lon >= BOUNDS.west - pad && lon <= BOUNDS.east + pad;

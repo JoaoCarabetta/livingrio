@@ -1,4 +1,4 @@
-"""Bake Greater Boston into quantized binary tiles for the renderer.
+"""Bake Rio de Janeiro (and Niterói across the bay) into quantized binary tiles for the renderer.
 
   web/public/city/
     meta.json                     frame constants, tile list, labels, places
@@ -78,10 +78,12 @@ for g, n in inland:
         lvl = None if (hi - lo > 5 and p.area > 60000) else lo - 0.5
         W_ITEMS.append((p, lvl, tidal, n))
 names = [w[3] for w in W_ITEMS if w[2]]; log('tidal inland polys', len(names), [x for x in names if x][:20])
-# the dammed Charles and Mystic basins are never tidal
-def fresh(n): return any(k in (n or '') for k in ('Charles River', 'Mystic Lake', 'Muddy River', 'Pond', 'Reservoir', 'Leverett'))
-W_ITEMS = [(p, (0.75 if n == 'Charles River' and (lvl is not None or True) and height(*p.representative_point().coords[0]) < 6 else lvl), tidal and not fresh(n), n) for p, lvl, tidal, n in W_ITEMS]
+# reservoirs and ponds behind dams never follow the tide; the coastal lagoons sit near +0.3 m
+def fresh(n): return any(k in (n or '') for k in ('Represa', 'Reservatório', 'Açude', 'Piscina', 'Lago ', 'Lago do', 'Lago da'))
+LAGOON = ('Lagoa Rodrigo de Freitas', 'Lagoa de Jacarepaguá', 'Lagoa da Tijuca', 'Lagoa de Marapendi', 'Lagoa do Camorim', 'Lagoinha', 'Lagoa de Piratininga', 'Lagoa de Itaipu')
+W_ITEMS = [(p, (0.3 if any(k in (n or '') for k in LAGOON) else lvl), tidal and not fresh(n), n) for p, lvl, tidal, n in W_ITEMS]
 wt_geo = [w[0] for w in W_ITEMS]
+WET = shapely.union_all([big_ocean] + wt_geo); shapely.prepare(WET)
 ocean_parts = [p for g in ocean for p in shapely.get_parts(g)]
 wt_tree, oc_tree, pier_tree = STRtree(wt_geo), STRtree(ocean_parts), STRtree(piers)
 area_order = ['residential', 'commercial', 'industrial', 'campus', 'aerodrome', 'railyard', 'cemetery', 'reserve', 'park', 'golf', 'wetland', 'wood', 'scrub', 'grass', 'beach', 'rock', 'construction', 'parking', 'apron', 'plaza', 'track', 'pitch', 'playground', 'pool']
@@ -120,24 +122,25 @@ RUN = [(g, k, (float(w) if w.replace('.', '').isdigit() else (45 if k == 'runway
 rn_tree = STRtree([r[0] for r in RUN])
 log('roads', len(ROADS), 'rails', len(RAILS))
 
-# bridge deck profiles: LiDAR first returns over decks, median filtered, tied to neighbours
-def profile(g, br):
+# bridge deck profiles from the OSM layer tag and the span over water, tied to neighbours
+def profile(g, br, ly='1'):
     ll = g.length; m = max(2, int(math.ceil(ll / 8)) + 1); s = np.linspace(0, ll, m)
     p = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); z = height(p[:, 0], p[:, 1])
     if not br: return s, p, z
     d = (p[min(1, m - 1)] - p[0]) if m < 3 else np.gradient(p, axis=0); d = np.broadcast_to(d, p.shape); nn = np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
     o = np.column_stack([-d[:, 1], d[:, 0]]) / nn
-    S = np.stack([hag_at(p[:, 0] + o[:, 0] * k, p[:, 1] + o[:, 1] * k) for k in (-3, -1.5, 0, 1.5, 3)])
-    with np.errstate(all='ignore'):
-        import warnings; warnings.simplefilter('ignore')
-        h = np.nanmedian(S, axis=0)
-    h = np.where(np.isfinite(h), h, np.nan)
-    if np.isfinite(h).sum() == 0: h[:] = 0
-    else:
-        bad = ~np.isfinite(h); h[bad] = np.interp(s[bad], s[~bad], h[~bad])
+    # No open deck survey covers Rio, and the canopy raster sees only trees, so clearance comes from the
+    # OSM layer tag and, over water, from the span: long bay crossings ride high, creek bridges stay low.
+    try: lyr = max(1, int(float(ly)))
+    except Exception: lyr = 1
+    h = np.full(m, 5.5 * lyr)
+    wet_ = shapely.contains_xy(WET, p[:, 0], p[:, 1])
+    if wet_.any():
+        span = ll * wet_.mean(); cw = 4.5 if span < 120 else 9 if span < 600 else 18 if span < 3000 else 26
+        h = np.where(wet_, np.maximum(h, cw), h)
+        h = ndimage.uniform_filter1d(ndimage.maximum_filter1d(h, size=max(3, int(160 / 8)), mode='nearest'), size=max(3, int(240 / 8)), mode='nearest')
     h = ndimage.median_filter(h, size=9, mode='nearest') if m > 4 else np.full(m, np.median(h))
-    h = np.clip(h, 0, 62)
-    return s, p, z + h
+    return s, p, z + np.clip(h, 0, 72)
 NODES = collections.defaultdict(list)
 BR = [i for i, r in enumerate(ROADS) if r[4]]
 BRR = [i for i, r in enumerate(RAILS) if r[2]]
@@ -145,7 +148,7 @@ PROF = {}
 def key(c): return (round(c[0] * 4), round(c[1] * 4))
 for tag, idxs, arr in (('r', BR, ROADS), ('t', BRR, RAILS)):
     for i in idxs:
-        s, p, z = profile(arr[i][0], True); PROF[(tag, i)] = [s, p, z]
+        s, p, z = profile(arr[i][0], True, arr[i][5] if tag == 'r' else '1'); PROF[(tag, i)] = [s, p, z]
         NODES[key(p[0])].append((tag, i, 0)); NODES[key(p[-1])].append((tag, i, -1))
 # reconcile heights at shared nodes; where a bridge meets the ground, meet the ground
 ground_nodes = set()
@@ -417,46 +420,54 @@ STY = {k: i for i, k in enumerate(['wood', 'brick', 'brownstone', 'stone', 'conc
 hoods = json.load(open(GEO + '/misc/hoods.geojson'))
 HOODS = []
 for f in hoods['features']:
-    g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0); HOODS.append((f['properties'].get('name') or f['properties'].get('Name') or f['properties'].get('neighborhood') or '?', g))
-HTREE = STRtree([g for _, g in HOODS]); BOSTON = shapely.union_all([g for _, g in HOODS]); shapely.prepare(BOSTON)
-BRICK = {'Back Bay', 'South End', 'Beacon Hill', 'North End', 'Charlestown', 'Bay Village', 'Leather District', 'Chinatown', 'Fenway', 'Longwood', 'Mission Hill', 'West End'}
-I3S = pickle.load(open(GEO + '/i3s_tiles.pkl', 'rb'))
-camb = json.load(open(GEO + '/misc/cambridge_buildings.geojson'))
-CB = []
-for f in camb['features']:
-    p = f['properties']
-    if f['geometry'] and p.get('TOP_GL') and p['TOP_GL'] > 1.5:
-        g = to_local(shapely.geometry.shape(f['geometry'])); CB.append((g if g.is_valid else g.buffer(0), float(p['TOP_GL'])))
-CTREE = STRtree([c[0].representative_point() for c in CB])
+    g = to_local(shapely.geometry.shape(f['geometry'])); g = g if g.is_valid else g.buffer(0); pr = f['properties']
+    HOODS.append((pr.get('Bairro') or pr.get('name') or pr.get('NOME') or '?', g))
+HTREE = STRtree([g for _, g in HOODS]); CITY = shapely.union_all([g for _, g in HOODS]); shapely.prepare(CITY)
+# the old centre: colonial, imperial and Belle Époque fabric under the towers
+HISTORIC = {'Centro', 'Saúde', 'Gamboa', 'Santo Cristo', 'Glória', 'Catete', 'Santa Teresa', 'Cidade Nova', 'Estácio', 'Rio Comprido', 'São Cristóvão', 'Paquetá'}
+# IPP Edificações 2013: every building part in the municipality, each a prism from the ground to ALTURA.
+# Tipo marks favela fabric; canopies (marquise), light wells, foundations and site huts are not volumes.
+ipp = con.execute(f"select tipo, altura, wkb from '{GEO}/ipp/ipp.parquet' where altura > 0.8 and tipo not similar to '.*(MARQUISE|PRISMA_VENTILACAO|FUNDACAO|BARRACO_OBRA).*'").fetchall()
+IG = shapely.from_wkb([bytes(r[2]) for r in ipp]); IG = shapely.transform(IG, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
+IH = np.array([r[1] for r in ipp], 'f4')
+def _kind(t):
+    if 'RESERVATORIO' in t: return 2
+    if 'CASA_DE_MAQUINA' in t: return 3
+    if 'GALPAO' in t or 'TELHEIRO' in t or 'COBERTURA' in t: return 4
+    return 1 if 'FAVELA' in t else 0
+IK = np.array([_kind(r[0]) for r in ipp], 'u1'); del ipp
+ic = shapely.get_coordinates(shapely.centroid(IG)); IPPT = collections.defaultdict(list)
+for k, (a_, b_) in enumerate(np.floor(ic / TILE).astype(int)): IPPT[(int(a_), int(b_))].append(k)
+del ic
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]); bg = shapely.transform(bg, lambda c: np.column_stack(fwd(c[:, 0], c[:, 1])))
 cent = shapely.get_coordinates(shapely.centroid(bg)); bt = np.floor(cent / TILE).astype(int); BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg)
 NB = [(g.representative_point(), n, b, g.area) for g, n, b, h, wd in L['named_building']]; NBT = STRtree([x[0] for x in NB])
-log('overture buildings', len(rows), 'cambridge', len(CB), 'hoods', len(HOODS))
+log('ipp parts', len(IG), 'overture buildings', len(rows), 'hoods', len(HOODS))
 DEF_NAME = set(['', '<Null>', 'None'])
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
-def style(hood, h, area, cls, sub, rnd):
+def style(hood, h, area, cls, sub, rnd, favela=False):
+    # wood = pitched-roof house · brick = bare-brick favela fabric · concrete = plastered apartment block
+    if favela: return 'brick' if rnd < .82 else 'concrete' if rnd < .95 else 'wood'
     if cls in ('industrial', 'warehouse', 'factory', 'hangar') or sub == 'industrial': return 'industrial'
     if cls in ('church', 'cathedral', 'chapel', 'civic', 'government', 'library', 'museum', 'courthouse', 'university', 'college', 'school', 'hospital') or sub in ('civic', 'religious', 'education', 'medical'):
-        return 'glass' if h > 60 and rnd < .4 else ('brick' if rnd < .5 else 'civic')
-    if h > 70: return 'glass' if rnd < .62 else ('concrete' if rnd < .8 else 'stone')
-    if h > 28: return 'brick' if (hood in BRICK and rnd < .55) else ('modern' if rnd < .45 else 'concrete' if rnd < .65 else 'brick' if rnd < .85 else 'glass')
-    if hood in ('South Boston Waterfront',): return 'modern' if rnd < .6 else 'glass' if rnd < .8 else 'brick'
-    if hood in BRICK: return 'brownstone' if (hood in ('Back Bay', 'South End') and rnd < .35) else ('brick' if rnd < .93 else 'stone')
-    if hood == 'Downtown': return 'stone' if rnd < .45 else 'brick' if rnd < .8 else 'concrete'
-    if h < 14.5 and area < 420: return 'wood' if rnd < .9 else 'brick'
-    if area > 1800 and h < 13: return 'industrial' if rnd < .6 else 'brick'
-    return 'brick' if rnd < .62 else 'concrete' if rnd < .82 else 'modern'
-# Named landmarks in the City's model get the material they are known for. (pattern, style, tint)
-# tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 ballpark green · 6 lit sign · 9 white structure
+        return 'glass' if h > 60 and rnd < .4 else ('stone' if rnd < .45 else 'civic')
+    if h > 90: return 'glass' if rnd < .5 else ('modern' if rnd < .8 else 'concrete')
+    if hood in HISTORIC and h < 24: return 'stone' if rnd < .5 else 'civic' if rnd < .72 else 'wood' if (area < 300 and rnd < .86) else 'concrete'
+    if h > 28: return 'concrete' if rnd < .5 else 'modern' if rnd < .84 else 'glass'
+    if h > 14.5: return 'concrete' if rnd < .62 else 'modern' if rnd < .86 else 'stone'
+    if h < 14.5 and area < 420: return 'wood' if rnd < .72 else 'concrete'
+    if area > 1800 and h < 13: return 'industrial' if rnd < .7 else 'concrete'
+    return 'concrete' if rnd < .6 else 'modern' if rnd < .85 else 'stone'
+# Named landmarks (OSM names on IPP parts or Overture footprints) get the material they are known for. (pattern, style, tint)
+# tints, read by the building shader: 1 gilded dome · 2 mirror glass · 3 white steeple · 5 pitch green · 6 lit sign · 9 white structure
 LANDMARKS = [(re.compile(p, re.I), sty, tint) for p, sty, tint in [
-    (r'john hancock tower', 'glass', 2), (r'^1 dalton|millennium tower|115 winthrop square', 'glass', 0), (r'prudential redevelopment', 'modern', 0),
-    (r'^state house$', 'brick', 1), (r'old north church|park street church', 'brick', 3), (r'custom house$|^60 state st|^1 lincoln st|^100 federal st|boston public library|quincy market|christian science church|south station|museum of fine arts', 'stone', 0),
-    (r'trinity church|old south church', 'brownstone', 0), (r'faneuil hall|old state house|symphony hall|rowes wharf|old south meeting house|old city hall', 'brick', 0),
-    (r'^city hall$|john f\. kennedy building|^28 state st', 'concrete', 0), (r'fenway park', 'industrial', 5), (r'citgo sign', 'modern', 6), (r'zakim', 'structure', 9)]]
+    (r'maracan[aã]|nilton santos|engenh[aã]o', 'structure', 9), (r'catedral metropolitana', 'concrete', 0), (r'museu do amanh[aã]', 'structure', 9),
+    (r'theatro municipal', 'stone', 1), (r'candel[aá]ria', 'stone', 3), (r'arcos da lapa', 'structure', 9), (r'pal[aá]cio tiradentes|biblioteca nacional|museu nacional de belas artes|ilha fiscal|centro cultural banco do brasil', 'stone', 0),
+    (r'sambódromo|sambodromo|passarela professor darcy', 'structure', 9), (r'copacabana palace', 'stone', 0), (r'edif[ií]cio a noite|ventura corporate|torre almirante|rb1|aqwa corporate', 'glass', 2), (r'mosteiro de s[aã]o bento|igreja da gl[oó]ria|outeiro', 'stone', 3)]]
 def landmark(nm):
     for rx, sty, tint in LANDMARKS:
         if rx.search(nm or ''): return sty, tint
@@ -521,62 +532,89 @@ def building_tile(tx, ty):
         k = 0
         if name: k = names.setdefault(name, len(names) + 1)
         info.append([round((x_0 - ox) * 4), round((n_0 - on) * 4), round((x_1 - ox) * 4), round((n_1 - on) * 4), round(z0 * 4), round(top * 4), k])
-    # official model first
-    for nm, ty_, v, f in I3S.get((tx, ty), []):
-        lo, hi = v.min(0), v.max(0); cx, cn = (lo[:2] + hi[:2]) / 2; z0, top = float(lo[2]), float(hi[2]); r = rnd01(cx, cn); struct_ = ty_ != 'Building'
-        tri = v[f][:, :, :2]; c = ((tri - [x0 - 20, n0 - 20]) / 2)
-        area2 = 0.5 * np.abs((tri[:, 1, 0] - tri[:, 0, 0]) * (tri[:, 2, 1] - tri[:, 0, 1]) - (tri[:, 1, 1] - tri[:, 0, 1]) * (tri[:, 2, 0] - tri[:, 0, 0])); ok = area2 > 2
-        feet = shapely.polygons(tri[ok]) if ok.any() else []
-        if len(feet): rasterize([(g, 1) for g in feet], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
-        fa = float(min(area2.sum(), (hi[0] - lo[0]) * (hi[1] - lo[1])))
-        sty = 'structure' if struct_ else style(hood_at(cx, cn), top - z0, fa, '', '', r); lm = landmark(nm); tint = 0
-        if lm: sty, tint = lm
-        # sink the base so nothing floats on the smoothed terrain
-        v2 = v.copy(); b = v2[:, 2] < z0 + 0.35
-        if not struct_: v2[b, 2] -= 4.0
-        base = z0 if not struct_ else min(z0, float(height(cx, cn)))
-        if np.abs(v2[:, :2] - [ox, on]).max() > 2040: continue
-        B.add(v2, base, STY[sty], r, f, top, ox, on, tint); nm = '' if nm in DEF_NAME else nm
-        rec(lo[0], lo[1], hi[0], hi[1], z0, top, '' if nm.isupper() and len(nm) < 3 else nm.replace('-', ' ') if struct_ else nm)
-        if struct_: M.add(v2, base, STY[sty], r, f, top, ox, on, tint); tall.append((v2, base, STY[sty], r, f, top, 1e6, tint)); continue
-        if top - z0 > 2.5 and fa > 20:
-            if top - z0 > 26 or fa > 2200 or (len(f) > 300 and top - z0 > 14) or tint:
-                # anything that shapes the skyline keeps its real form at every distance
-                vs, fs_ = cluster(v2, f, 1.1 if top - z0 > 60 else 1.5) if len(f) > 120 else (v2, f)
-                M.add(vs, base, STY[sty], r, fs_, top, ox, on, tint); tall.append((vs, base, STY[sty], r, fs_, top, fa, tint))
-            else:
-                foot = shapely.convex_hull(shapely.multipoints(v[:, :2]))
-                if foot is not None and foot.geom_type == 'Polygon' and foot.area > 5: emit_mid(foot, z0, z0 + (top - z0) * .94, STY[sty], r, tint)
+    # official model first: IPP building parts. Parts overlap (a tower part sits over its podium part, both
+    # measured from the ground), so a part starts on top of the lower parts that hold its interior point.
+    ik = IPPT.get((tx, ty), [])
+    if ik:
+        gs = IG[ik]; hs = IH[ik]; tree = STRtree(gs); rp = shapely.point_on_surface(gs)
+        z0s = np.array([float(height(*shapely.get_coordinates(g).T).min()) for g in gs], 'f4')
+        a_, b_ = tree.query(rp, predicate='within')    # a_: the part whose point it is, b_: a part that holds it
+        under = collections.defaultdict(list)
+        for i, j in zip(a_, b_):
+            if i != j and hs[j] < hs[i] - 0.5: under[i].append(j)
+        rasterize([(g, 1) for g in gs], out=(tmp := np.zeros((520, 520), 'u1')), transform=T, all_touched=False); mask[:] |= tmp.astype(bool)
+        nmap = {}
+        for i, j in zip(*NBT.query(gs, predicate='contains')):
+            if i not in nmap or NB[j][3] > NB[nmap[i]][3]: nmap[i] = j
+        for i in range(len(gs)):
+            p = gs[i]; kind = int(IK[ik[i]]); h = float(hs[i]); js = under.get(i, [])
+            z0 = float(min([z0s[i]] + [z0s[j] for j in js])); start = z0 + max([float(hs[j]) for j in js], default=0.0); top = z0 + h
+            if top - start < 0.4: continue
+            c = p.representative_point(); x, n = c.x, c.y; r = rnd01(x, n); area = p.area
+            name = NB[nmap[i]][1] if i in nmap else ''; lm = landmark(name); tint = 0
+            if kind == 2: sty = 'structure'
+            elif kind == 4: sty = 'industrial'
+            else: sty = style(hood_at(x, n), h, area, '', '', r, favela=kind == 1)
+            if lm: sty, tint = lm
+            si = STY[sty]; below = 4.0 if not js else 0.3; st0 = start if js else z0
+            rec(*p.bounds, st0, top, name)
+            for q in polys(p):
+                o = obb(q)
+                if o is None: continue
+                if si == 0 and not js and q.area < 420 and o[3] and q.area / o[3] > 0.6 and 4 < h < 14 and o[2] > 4:
+                    rise = min(o[2] * .42, h * .42, 3.6) * (0.55 + r * .45); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < .7 else min(.3, o[2] / o[1] * .4)
+                    if q.area / o[3] > 0.83: v, t = gable(o[0], z0, top - rise, top, hip)
+                    else:
+                        ps = q.simplify(0.6); v, t = extrude(ps if ps.geom_type == 'Polygon' and ps.is_valid else q, z0, top - rise)
+                        v1, t1 = gable(o[0] * .86 + o[0].mean(0) * .14, z0, top - rise - .1, top, hip, 0); t = np.concatenate([t, t1 + len(v)]); v = np.concatenate([v, v1])
+                else:
+                    ps = q.simplify(0.35)
+                    if ps.geom_type != 'Polygon' or not ps.is_valid: ps = q
+                    v, t = extrude(ps, st0, top, below)
+                B.add(v, z0, si, r, t, top, ox, on, tint)
+                if h > 2.5 and q.area > 20:
+                    # mid LOD: oriented box, or a coarse outline when the box would lie
+                    cc, aa, bb, ar = o
+                    if q.area / max(ar, 1) > 0.72 or q.area < 350: vm, tm = extrude(Polygon(cc), st0, top, below if js else 3)
+                    else:
+                        sq = q.simplify(2.5)
+                        if not sq.is_valid or sq.geom_type != 'Polygon': sq = Polygon(cc)
+                        vm, tm = extrude(Polygon(sq.exterior), st0, top, below if js else 3)
+                    M.add(vm, z0, si, r, tm, top, ox, on, tint); tall.append((vm, z0, si, r, tm, top, max(q.area, 400) if js else q.area, tint))
+    # Cristo Redentor: a statue, not a building, so no footprint survey has it. 8 m pedestal, 30 m figure, 28 m arm span.
+    cx_, cn_ = (float(v) for v in fwd(-43.210487, -22.951916))
+    if x0 <= cx_ < x0 + TILE and n0 <= cn_ < n0 + TILE:
+        zc = float(height(cx_, cn_)); u = np.array([math.sin(math.radians(20)), math.cos(math.radians(20))]); w_ = np.array([u[1], -u[0]])
+        def bx_(hu, hw, za, zb):
+            c4 = np.array([[-hu, -hw], [hu, -hw], [hu, hw], [-hu, hw]]); xy = np.array([cx_, cn_]) + c4[:, :1] * u + c4[:, 1:] * w_
+            return extrude(Polygon(xy), za, zb, 0.2 if za > zc + 1 else 4)
+        for args in ((4.5, 4.5, zc, zc + 8), (2.6, 2.2, zc + 8, zc + 31), (14, 1.3, zc + 31.2, zc + 33.6), (1.1, 1.1, zc + 33.6, zc + 36.4), (.6, .6, zc + 36.4, zc + 37.2), (3.3, 2.6, zc + 8, zc + 14)):
+            v, t = bx_(*args); B.add(v, zc, STY['structure'], .5, t, zc + 38, ox, on, 9); M.add(v, zc, STY['structure'], .5, t, zc + 38, ox, on, 9); tall.append((v, zc, STY['structure'], .5, t, zc + 38, 1e6, 9))
+        rec(cx_ - 14, cn_ - 14, cx_ + 14, cn_ + 14, zc, zc + 38, 'Cristo Redentor')
     ks = BYT.get((tx, ty), [])
     if ks:
         gs = [bg[k] for k in ks]; lab = rasterize([(g, i + 1) for i, g in enumerate(gs)], out_shape=(520, 520), transform=T, dtype='i4')
-        r0 = int((N_END - (n0 + TILE + 20)) / 2); c0 = int((x0 - 20 - GX0) / 2); H = np.full((520, 520), 65535, 'u2')
-        rr, cc = slice(max(r0, 0), min(r0 + 520, HAG.shape[0])), slice(max(c0, 0), min(c0 + 520, HAG.shape[1])); H[rr.start - r0:rr.stop - r0, cc.start - c0:cc.stop - c0] = HAG[rr, cc]
-        order = np.argsort(lab, axis=None, kind='stable'); sl = lab.ravel()[order]; sh = H.ravel()[order]; sm = mask.ravel()[order]
+        order = np.argsort(lab, axis=None, kind='stable'); sl = lab.ravel()[order]; sm = mask.ravel()[order]
         for i, k in enumerate(ks):
-            hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); cell = sh[a:b]; ms = sm[a:b]; x, n = cent[k]
+            hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = gs[i]; a, b = np.searchsorted(sl, [i + 1, i + 2]); ms = sm[a:b]; x, n = cent[k]
             if BAREA[k] < 12: continue
             if len(ms) and ms.mean() > 0.22: continue           # already in the official model
             if not len(ms):
                 q = int((x - x0 + 20) / 2), int((n0 + TILE + 20 - n) / 2)
                 if 0 <= q[0] < 520 and 0 <= q[1] < 520 and mask[q[1], q[0]]: continue
-            cell = cell[cell != 65535] / 10.0; h = None; eave = None; est = False
-            if len(cell) >= 2:
-                p30, p60, p92 = np.percentile(cell, [30, 60, 92]); med = cell[cell > 2.0]
-                if p60 > 2.2: h = float(p92 if BAREA[k] < 350 else np.percentile(cell, 80)); eave = float(p30)
+            # outside the IPP survey (Niterói, São Gonçalo, Duque de Caxias, buildings newer than 2013): Overture
+            # height, else floors, else a low default. The canopy raster is not a surface model, so no LiDAR here.
+            h = None; est = False
             if hgt and hgt > 2: h = float(hgt)
-            else:
-                cq = CTREE.query(g, predicate='contains')
-                if len(cq): h = max(CB[j][1] for j in cq)
-                elif fl and (h is None or h < fl * 2.4): h = fl * 3.3 + 1
-            if h is None: h = 3.2 if BAREA[k] < 40 else 7.5 if BAREA[k] < 400 else 8; est = True
+            elif fl: h = fl * 3.0 + 1
+            if h is None: h = 3.2 if BAREA[k] < 40 else 6.5 if BAREA[k] < 400 else 8; est = True
             h = float(np.clip(h, 2.4, 260)); r = rnd01(x, n); parts_ = list(polys(g))
             for p in parts_:
-                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n) if tx > -14 else '', h, area, cls or '', sub or '', r)]; o = obb(p)
+                c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area; sty = STY[style(hood_at(x, n), h, area, cls or '', sub or '', r)]; o = obb(p)
                 if o is None: continue
                 rec(*p.bounds, z0, z0 + h, name or '')
                 if sty == 0 and area < 420 and o[3] and area / o[3] > 0.6 and 4 < h < 14 and o[2] > 4:
-                    # LiDAR gives ridge height; pitch is representative
+                    # pitch is representative
                     rise = min(o[2] * .42, h * .42, 4.2) * (0.55 + r * .45); rise = min(rise, max(1.0, h - 2.6)); hip = 0.0 if r < .7 else min(.3, o[2] / o[1] * .4)
                     ps = p.simplify(0.6); 
                     if area / o[3] > 0.83: v, t = gable(o[0], z0, z0 + h - rise, z0 + h, hip)
@@ -619,13 +657,19 @@ def building_tile(tx, ty):
     if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None})
     keep = [t for t in tall if t[5] - t[1] > 11 or t[6] > 380]
     return (tx, ty, B.n, M.n, len(tr), len(la), keep)
-import csv as _csv
+# Rio publishes no open street-light inventory, so lamps are placed along OSM streets: one every 34 m,
+# alternating kerbs. They are a rendering of lit streets, not a survey of poles.
 LIGHTS = collections.defaultdict(list)
-for r in _csv.DictReader(open(GEO + '/misc/streetlights.csv')):
-    try: x, n = fwd(float(r['Long']), float(r['Lat']))
-    except Exception: continue
-    LIGHTS[(int(x // TILE), int(n // TILE))].append((float(x), float(n)))
+for g, c, mat, w, br, ly, one, nl, name, link in ROADS:
+    if c > 5 or g.length < 20: continue
+    d = np.arange(17, g.length, 34.0)
+    if not len(d): continue
+    a = shapely.get_coordinates(shapely.line_interpolate_point(g, d)); b = shapely.get_coordinates(shapely.line_interpolate_point(g, np.minimum(d + 1, g.length)))
+    t = b - a; t /= np.hypot(t[:, 0], t[:, 1])[:, None] + 1e-9; side = np.where(np.arange(len(d)) % 2, 1, -1)[:, None] * (w / 2 + 1.2)
+    q = a + np.column_stack([-t[:, 1], t[:, 0]]) * side
+    for x, n in q: LIGHTS[(int(x // TILE), int(n // TILE))].append((float(x), float(n)))
 LIGHTS = {k: np.array(v) for k, v in LIGHTS.items()}
+log('lights', sum(len(v) for v in LIGHTS.values()))
 
 def run(job):
     k, tx, ty = job
@@ -634,12 +678,13 @@ def run(job):
 if __name__ == '__main__':
     jobs = []
     rng = [(tx, ty) for tx in range(TX0, TX1 + 1) for ty in range(TY0, TY1 + 1)]
-    if ONLY == 'core': rng = [(x, y) for x, y in rng if -4 <= x <= 5 and -4 <= y <= 4]
+    if ONLY == 'core': rng = [(x, y) for x, y in rng if -10 <= x <= 7 and -11 <= y <= 4]      # Centro, Zona Sul, Tijuca, Niterói
+    elif ONLY == 'test': rng = [(x, y) for x, y in rng if -5 <= x <= -2 and -8 <= y <= -4]   # Corcovado, Lagoa, Copacabana
     jobs += [('b', *t) for t in rng] + [('g', *t) for t in rng]
     fr = sorted({(math.floor(x / 4), math.floor(y / 4)) for x, y in rng}); jobs += [('f', *t) for t in fr]
     jobs.sort(key=lambda j: (abs(j[1]) + abs(j[2])) * (4 if j[0] == 'f' else 1))
     man = {'g': [], 'f': [], 'b': [], 'm': [], 'l': [], 't': []}; far = collections.defaultdict(list); tot = collections.Counter()
-    with Pool(18) as p:
+    with Pool(int(os.environ.get('BAKE_PROCS', os.cpu_count() or 4))) as p:
         for c, (k, r) in enumerate(p.imap_unordered(run, jobs, chunksize=1)):
             if c % 400 == 0: log(c, '/', len(jobs), dict(tot))
             if r is None: continue
@@ -655,6 +700,8 @@ if __name__ == '__main__':
         B = BMesh(); ox, on = tx * 4000 + 2000, ty * 4000 + 2000
         for v, z0, sty, r, i, top, a, tint in items: B.add(v, z0, sty, r, i, top, ox, on, tint)
         if B.n: write(f'{OUT}/l/{tx}_{ty}.bin', {}, B.secs()); man['l'].append((tx, ty)); tot['lv'] += B.n
+    # deck profiles, so transit paths baked later ride on the same bridges
+    pickle.dump([(t, (ROADS if t == 'r' else RAILS)[i][0], s_, z_) for (t, i), (s_, p_, z_) in PROF.items()], open(GEO + '/bridges.pkl', 'wb'))
     HG16 = np.round(HG * Q).astype('<i2')
     open(f'{OUT}/height.bin.gz', 'wb').write(gzip.compress(HG16.tobytes(), 6))
     places = [dict(n=n, k=k, x=round(x), y=round(y)) for x, y, k, n, pop in L['place'] if k in ('city', 'town', 'suburb', 'neighbourhood', 'village', 'hamlet', 'quarter', 'island', 'islet', 'locality', 'square')]

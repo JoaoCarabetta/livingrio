@@ -1,5 +1,5 @@
 import { defineAdapter, ts, distM, plain, xmlAll, xmlText, bearing } from '../../core/adapter.ts';
-import { CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
+import { BOUNDS, CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
 import { readings } from '../env/_readings.ts';
 
 const quakes = defineAdapter({
@@ -17,28 +17,11 @@ const quakes = defineAdapter({
       const km = Math.round(distM(lat, lon, CENTER.lat, CENTER.lon) / 1000); if (!local && p.mag < 6 && km > 1500) continue;
       ev.set(f.id, {
         id: 'usgs-earthquakes:' + f.id, kind: 'earthquake', source: 'usgs-earthquakes', title: `Magnitude ${(+p.mag).toFixed(1)} ${p.type === 'earthquake' ? 'earthquake' : p.type}, ${p.place}`,
-        detail: `${km} km from Boston, ${Math.round(depth)} km deep.${p.felt ? ` ${p.felt} people reported feeling it.` : ''}`, lat, lon, place: p.place, t, start: t, severity: local ? (p.mag >= 3.5 ? 2 : p.mag >= 2.3 ? 1 : 0) : 0,
+        detail: `${km} km from Rio, ${Math.round(depth)} km deep.${p.felt ? ` ${p.felt} people reported feeling it.` : ''}`, lat, lon, place: p.place, t, start: t, severity: local ? (p.mag >= 3.5 ? 2 : p.mag >= 2.3 ? 1 : 0) : 0,
         basis: now - t < 2 * 864e5 ? 'observed' : 'historical', url: p.url, expires: t + (local ? 14 : 3) * 864e5, props: { mag: p.mag, depthKm: depth, km, felt: p.felt ?? undefined, local },
       });
     }
     ctx.setEvents([...ev.values()]);
-  },
-});
-
-const tsunami = defineAdapter({
-  id: 'tsunami',
-  intervalMs: 5 * 60e3,
-  async poll(ctx) {
-    const x = await ctx.text('https://www.tsunami.gov/events/xml/PAAQAtom.xml'), ev: CityEvent[] = [];
-    if (!/<feed/.test(x)) throw new Error('tsunami feed is not Atom');
-    for (const e of xmlAll(x, 'entry')) {
-      const text = plain(e.inner, 4000), cat = /Category:\s*(Warning|Watch|Advisory|Information|Threat)/i.exec(text)?.[1] ?? /\b(Warning|Watch|Advisory)\b/.exec(xmlText(x, 'title'))?.[1], t = ts(xmlText(e.inner, 'updated'));
-      // only what concerns this coast; Pacific bulletins are not Boston's business
-      if (!cat || !t || /Information/i.test(cat) || !/East Coast|Atlantic|Massachusetts|New England|Maine/i.test(text) || Date.now() - t > 864e5) continue;
-      ev.push({ id: 'tsunami:' + t, kind: 'weather-alert', source: 'tsunami', title: `Tsunami ${cat.toLowerCase()}, US East Coast`, detail: plain(text, 400), t, severity: /Warning/i.test(cat) ? 3 : 2, basis: 'observed', url: 'https://www.tsunami.gov/', expires: t + 864e5, props: {} });
-    }
-    ctx.setEvents(ev);
-    ctx.env('tsunami', { active: ev.length, latest: xmlText(x, 'title') }, ts(xmlText(x, 'updated')) ?? Date.now());
   },
 });
 
@@ -61,17 +44,17 @@ const seismographs = defineAdapter({
   id: 'seismographs',
   intervalMs: 24 * 3600e3,
   async poll(ctx) {
-    const txt = await ctx.text(`https://service.iris.edu/fdsnws/station/1/query?minlatitude=42.15&maxlatitude=42.58&minlongitude=-71.34&maxlongitude=-70.74&level=station&format=text&endafter=${new Date().toISOString().slice(0, 10)}`);
+    const txt = await ctx.text(`https://service.iris.edu/fdsnws/station/1/query?minlatitude=${BOUNDS.south}&maxlatitude=${BOUNDS.north}&minlongitude=${BOUNDS.west}&maxlongitude=${BOUNDS.east}&level=station&format=text&endafter=${new Date().toISOString().slice(0, 10)}`);
     const out = new Map<string, Entity>();
     for (const l of txt.split('\n').slice(1)) {
       const [net, sta, la, lo, el, name] = l.split('|'); if (!sta || net === 'SY') continue;
       const key = `${(+la).toFixed(3)},${(+lo).toFixed(3)}`; if (out.has(key)) continue;
       // a station list, not live data: the timestamp is when we confirmed it is still operating
-      out.set(key, { id: `seismographs:${net}-${sta}`, kind: 'sensor', source: 'seismographs', basis: 'observed', label: `Seismograph, ${name}`, lat: +la, lon: +lo, alt: +el, t: Date.now(), props: { network: ({ NE: 'New England Seismic Network', NP: 'USGS strong motion', PN: 'school seismograph' } as Record<string, string>)[net] ?? net, station: sta } });
+      out.set(key, { id: `seismographs:${net}-${sta}`, kind: 'sensor', source: 'seismographs', basis: 'observed', label: `Seismograph, ${name}`, lat: +la, lon: +lo, alt: +el, t: Date.now(), props: { network: ({ BL: 'Brazilian Seismographic Network (RSBR)', BR: 'Brazilian Seismographic Network (RSBR)', ON: 'Observatório Nacional', IU: 'Global Seismographic Network' } as Record<string, string>)[net] ?? net, station: sta } });
     }
     if (!out.size) throw new Error('no stations returned');
     ctx.setEntities([...out.values()]);
   },
 });
 
-export default [quakes, tsunami, sondes, seismographs];
+export default [quakes, sondes, seismographs];

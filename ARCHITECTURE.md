@@ -4,7 +4,7 @@
  public sources ──► adapters ──► store ──► SSE (1 Hz deltas) ──► browser
                        │           ├──► intelligence rules ──► observations
                        │           └──► SQLite: frames, events, env, health
- OSM · I3S · LiDAR ──► bake ──► 206 MB of compressed tiles ──► browser
+ IPP · OSM · Overture · canopy ──► bake ──► 330 MB of compressed tiles ──► browser
 ```
 
 ## Choices
@@ -12,23 +12,29 @@
 | Question | Choice | Why |
 |---|---|---|
 | Renderer | Three.js, WebGL 2, hand-written shaders | The look is the product. MapLibre and deck.gl assume a map; we wanted one lighting model over everything. WebGPU would narrow reach for no visible gain here. |
-| City data | Baked binary tiles, not vector tiles | Official building meshes, LiDAR heights and draped roads need offline work. PMTiles would still need a tessellator in the client. |
+| City data | Baked binary tiles, not vector tiles | Unioned building parts, LiDAR terrain and draped roads need offline work. PMTiles would still need a tessellator in the client. |
 | Transport | Server-Sent Events | One-way, proxies well, reconnects simply. |
 | Server | Plain Node HTTP, `better-sqlite3`, `ws` | Three runtime dependencies besides Three.js and tsx. |
 | UI | No framework | About 400 lines of DOM. Every feed string goes through `textContent`. |
 
 ## Bake (`tools/bake`, Python)
 
-1. `osm_extract` reads the OSM extract. `i3s_split` decodes Boston's official scene layer, welds, drops bottoms and duplicates.
-2. `rasters` and `fill_dtm` mosaic LiDAR height-above-ground (2 m) and ground (10 m), filling gaps with Terrarium.
+1. `fetch_ipp` and `ipp_parquet` page through the IPP building survey (2.3 million parts, each a prism from ground to roof);
+   `fetch_overture` takes buildings and water beyond the municipality; `fetch_mdt` reads the IPP 2019 LiDAR terrain from its tile
+   cache; `osm_extract` reads the OSM extract of the state.
+2. `rasters` and `fill_dtm` mosaic ground (10 m) from the IPP model and tree height (2 m) from Meta's canopy map, filling terrain gaps
+   with Terrarium.
 3. `bake` emits tiles, 18 processes, 5 minutes:
-   - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridges follow LiDAR deck heights
-   - `b` buildings, full meshes with names; `m` simplified; `l` 4 km far; `f` 4 km far ground; `t` trees (LiDAR canopy maxima) and street lamps
-4. `shore` (distance to land) and `shapes` (rail and bus lines with tunnels and viaducts).
+   - `g` ground 1 km: land cut to the true coast and terrain grid, land use, sidewalks, roads, rail; bridge decks take their clearance
+     from the OSM layer and, over water, from the span (no open deck survey covers Rio)
+   - `b` buildings: the stacked IPP parts of each building unioned into one stepped form, with OSM names; `m` simplified; `l` 4 km far;
+     `f` 4 km far ground; `t` trees (canopy-height maxima) and street lamps placed along OSM streets
+4. `shore` (distance to land), `rio_lines` (metro, VLT, SuperVia, trams and ferries from OSM route relations, BRT from the SMTR GTFS)
+   and `shapes` (those lines and bus routes with tunnels and viaducts).
 5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city by more than half,
    losslessly, and decodes in a worker in about 0.2 ms a tile.
 
-Local frame: metres east and south of 42.3554 N, 71.0605 W, y up (`shared/geo.ts` mirrors `tools/bake/geo.py`).
+Local frame: metres east and south of 22.9068 S, 43.1729 W (Centro), y up (`shared/geo.ts` mirrors `tools/bake/geo.py`).
 Vertices are `SNORM16×4` + `UNORM8×4`, 12 bytes. Normalized formats matter: non-normalized ones are converted on the CPU by D3D and
 Metal drivers and cost a factor of ten. Normals come from screen-space derivatives.
 
@@ -41,13 +47,13 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 - **ground**: one shader for all surfaces. Overlays use painter's order with no depth writes. Lane markings, a hierarchy of street
   light (arterials bright, side streets dim, park paths dark) and representative cars are procedural.
 - **buildings**: facades, windows and occupancy by hour are procedural; the form is measured. Beyond window range a facade still
-  shows its floors as bands, lit floor by floor at night. Named landmarks from the City's model get their known material
-  (the gilded State House dome, the Hancock's mirror glass, white steeples, the CITGO sign).
+  shows its floors as bands, lit floor by floor at night. Named landmarks get their known material (the Theatro Municipal's
+  gilded dome, Candelária's white towers, the Maracanã and the Museu do Amanhã as white structures, mirror-glass towers in Centro).
 - **water**: drawn after the land, so hidden water costs nothing. The city is rendered a second time, mirrored about the waterline
   at half resolution on alternate frames, and the water reflects it: once as a wave-broken mirror, and again as long columns that
   only true light sources throw toward the viewer. No shader features that depend on `flat` interpolation: Direct3D emulates them
   with geometry shaders.
-- **sky**: solar and lunar ephemeris drive light; observed cloud, visibility, precipitation, snow depth, wind and tide bend it.
+- **sky**: solar and lunar ephemeris drive light; observed cloud, visibility, precipitation, wind and sea level bend it.
   City lights come up through sunset.
 - **post**: HDR scene → AO → bloom → grade (AgX) at an internal resolution, then a contrast-adaptive sharpening pass resamples to
   the display's full resolution. The canvas always matches the display; a pixel budget per tier decides the internal size.
@@ -81,8 +87,8 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
 
 ## What is not observed
 
-Cars on streets (labeled simulated), window lights, street-lamp pools outside Boston, tree species, roof pitch of small houses outside
-Boston, and lane counts where OSM has none. These are representative and never presented as data.
+Cars on streets (labeled simulated), window lights, street lamps (Rio publishes no open inventory), bridge clearances, tree species,
+roof pitch of small houses, and lane counts where OSM has none. These are representative and never presented as data.
 
 ## Failure behaviour
 

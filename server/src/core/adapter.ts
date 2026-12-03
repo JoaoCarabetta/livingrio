@@ -1,4 +1,4 @@
-import type { CityEvent, Entity, EnvReading, Basis } from '../../../shared/model.ts';
+import { TZ, type CityEvent, type Entity, type EnvReading, type Basis } from '../../../shared/model.ts';
 
 export interface FetchOpts {
   headers?: Record<string, string>;
@@ -79,27 +79,27 @@ export function ts(v: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-/** Epoch ms for a wall-clock time in America/New_York ("2026-11-30 19:05" / "2026-11-30T19:05:00"). */
-export function bostonTime(s: string): number | undefined {
+/** Epoch ms for a wall-clock time in the city's zone, TZ ("2026-11-30 19:05" / "2026-11-30T19:05:00"). */
+export function cityTime(s: string): number | undefined {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s.trim());
   if (!m) return undefined;
   const utc = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0));
   let guess = utc;
-  for (let i = 0; i < 2; i++) guess = utc - bostonOffsetMs(guess);
+  for (let i = 0; i < 2; i++) guess = utc - cityOffsetMs(guess);
   return guess;
 }
 const fmt = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+  timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
-export function bostonOffsetMs(t: number): number {
+export function cityOffsetMs(t: number): number {
   const p: Record<string, string> = {};
   for (const { type, value } of fmt.formatToParts(new Date(t))) p[type] = value;
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
 }
-/** YYYY-MM-DD in Boston. */
-export function bostonDate(t = Date.now()): string {
-  return new Date(t + bostonOffsetMs(t)).toISOString().slice(0, 10);
+/** YYYY-MM-DD in the city. */
+export function cityDate(t = Date.now()): string {
+  return new Date(t + cityOffsetMs(t)).toISOString().slice(0, 10);
 }
 
 /** Strip tags/entities and collapse whitespace. */
@@ -117,8 +117,12 @@ export function plain(html: unknown, max = 400): string {
 export function redact(s: string): string {
   return s
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
+    .replace(/(?:\+?55[\s.-]?)?\(?\d{2}\)?[\s.-]?9?\d{4}[\s.-]?\d{4}\b/g, '[phone]')
     .replace(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone]')
-    .replace(/\b(?:MA\s+)?(?:licen[cs]e\s+plate|plate|registration|reg\.?)\s*(?:#|no\.?|number|:)\s*:?\s*[A-Z0-9]{4,8}\b/gi, '[plate]');
+    .replace(/\b(?:placa|plate|licen[cs]e\s+plate)\s*(?:#|n[ºo°.]?|number|:)?\s*:?\s*[A-Z]{3}[\s-]?\d[A-Z0-9]\d{2}\b/gi, '[plate]')
+    .replace(/\b[A-Z]{3}-?\d[A-Z]\d{2}\b/g, '[plate]')
+    .replace(/\b(?:licen[cs]e\s+plate|plate|registration|reg\.?)\s*(?:#|no\.?|number|:)\s*:?\s*[A-Z0-9]{4,8}\b/gi, '[plate]')
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[cpf]');
 }
 
 /** Minimal RFC-4180 CSV → objects. */
@@ -161,7 +165,7 @@ export function ical(text: string): { summary: string; description: string; loca
   const time = (key: string, v: string) => {
     const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v); if (!m) return undefined;
     if (m[7]) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-    return bostonTime(`${m[1]}-${m[2]}-${m[3]} ${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`);
+    return cityTime(`${m[1]}-${m[2]}-${m[3]} ${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`);
   };
   for (const l of lines) {
     if (l === 'BEGIN:VEVENT') { cur = { summary: '', description: '', location: '', url: '', uid: '' }; continue; }

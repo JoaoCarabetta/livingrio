@@ -19,7 +19,9 @@ def get(t):
 with cf.ThreadPoolExecutor(12) as ex: list(ex.map(get, [(x, y) for x in range(tx0, tx1 + 1) for y in range(ty0, ty1 + 1)]))
 g = ndimage.map_coordinates(M, np.meshgrid(py - ty0 * 256 - .5, px - tx0 * 256 - .5, indexing='ij'), order=1, mode='nearest')
 bad = ~np.isfinite(d)
-# feather the seam
-dist = ndimage.distance_transform_edt(bad); d2 = np.where(bad, g, d)
+# feather the seam: carry the survey-minus-Terrarium offset 300 m out from the survey edge, fading to zero
+dist, near = ndimage.distance_transform_edt(bad, return_indices=True)
+off = np.where(bad, (d - g)[near[0], near[1]], 0) * np.clip(1 - dist / 30, 0, 1)
+d2 = np.where(bad, g + np.nan_to_num(off), d)
 np.save(R + '/dtm10f.npy', d2.astype('f4')); np.save(R + '/dtm_mask.npy', bad)
 print('filled', bad.mean(), np.abs((g - d)[~bad]).mean())

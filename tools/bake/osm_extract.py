@@ -18,7 +18,7 @@ AREA = {('leisure','park'):'park',('leisure','garden'):'park',('leisure','golf_c
  ('amenity','parking'):'parking',('amenity','university'):'campus',('amenity','college'):'campus',('amenity','school'):'campus',('amenity','hospital'):'campus',('amenity','grave_yard'):'cemetery',
  ('aeroway','aerodrome'):'aerodrome',('aeroway','apron'):'apron',('place','square'):'plaza',('highway','pedestrian'):'plaza',('highway','footway'):'plaza',('area:highway','*'):None}
 POI = {'tourism':{'museum','attraction','gallery','viewpoint','hotel','artwork','zoo','aquarium','theme_park'},'amenity':{'theatre','library','university','college','hospital','place_of_worship','townhall','courthouse','concert_hall','arts_centre','cinema','marketplace','ferry_terminal','bus_station','school','fire_station','police','fountain','music_venue','stadium'},
- 'leisure':{'stadium','park','marina','nature_reserve','garden','golf_course','sports_centre'},'historic':{'monument','memorial','castle','fort','ship','building','battlefield'},'railway':{'station'},'man_made':{'lighthouse','bridge','tower','obelisk'},'aeroway':{'terminal','aerodrome'},'office':{'government'},'natural':{'peak','bay','cape'}}
+ 'leisure':{'stadium','park','marina','nature_reserve','garden','golf_course','sports_centre'},'historic':{'monument','memorial','castle','fort','ship','building','battlefield'},'railway':{'station'},'man_made':{'lighthouse','bridge','tower','obelisk'},'aeroway':{'terminal','aerodrome'},'office':{'government'},'natural':{'peak','bay','cape','beach'}}
 def inb(lon, lat): return W - PAD < lon < E + PAD and S - PAD < lat < N + PAD
 t0 = time.time(); n = 0
 fp = osmium.FileProcessor(pbf).with_locations().with_areas()

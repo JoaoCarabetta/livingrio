@@ -8,3 +8,8 @@ requests
 rasterio
 scipy
 DracoPy
+lerc
+pyarrow
+# DuckDB extensions from PyPI, for hosts that cannot reach extensions.duckdb.org
+duckdb-extension-spatial
+duckdb-extension-httpfs
