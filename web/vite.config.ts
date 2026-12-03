@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('.', import.meta.url));
 export default defineConfig({
   root,
+  // relative URLs, so the same build runs at / or under a path such as /livingrio/ behind a proxy
+  base: './',
   publicDir: join(root, 'static'),
   build: { outDir: join(root, '../dist'), emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
   server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },

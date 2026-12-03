@@ -54,6 +54,32 @@ Check it: `curl -sN -H 'accept-encoding: gzip' https://your.domain/api/stream --
 Point an A record at the server, open ports 80 and 443 (`sudo ufw allow 80,443/tcp`), set `SITE=your.domain` and
 `TRUST_PROXY=proxy` in `.env`, and run `deploy/push.sh ubuntu@SERVER_IP caddy`.
 
+### Under a path of a site you already run
+
+The page asks for everything by relative address, so the same build also runs under a path such as `/livingrio/` behind an
+nginx that already serves a site (this is how it runs at carabetta.xyz/livingrio):
+
+1. `.env`: `PUBLIC_URL=https://your.domain/livingrio`. With Cloudflare in front and the origin open only to Cloudflare,
+   `TRUST_PROXY=cloudflare`; with nothing in front, `TRUST_PROXY=proxy`.
+2. `deploy/push.sh root@SERVER none` starts the app alone, on `127.0.0.1:8787`.
+3. Add to the site's `server {}`, then `nginx -t && systemctl reload nginx`:
+   ```nginx
+   location = /livingrio { return 301 /livingrio/$is_args$args; }
+   location ^~ /livingrio/ {
+       proxy_pass http://127.0.0.1:8787/;          # the trailing slash strips /livingrio
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header Connection "";
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;   # only read with TRUST_PROXY=proxy
+       proxy_buffering off;                         # the live stream
+       proxy_read_timeout 1h;
+       gzip off;                                    # the app compresses its own responses
+       add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+   }
+   ```
+   `^~` stops the site's own regex locations (for `.js`, `.css`, ...) from taking the app's files. Any `add_header` in the
+   block stops the site's headers from being inherited, so the site's Content-Security-Policy does not stack on the app's.
+
 ## Day to day
 
 | | |
