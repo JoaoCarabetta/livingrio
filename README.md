@@ -35,19 +35,20 @@ Every item shows its source, its age, and whether it is *observed, estimated, sc
 
 ## Run it
 
-Needs Node 20 or newer, and for the city bake [uv](https://docs.astral.sh/uv/), curl, about 6 GB of disk and 12 GB of memory.
+Needs Node 20 or newer.
 
 ```sh
 git clone https://github.com/JoaoCarabetta/livingrio && cd livingrio
 npm install
-npm run bake             # builds the city from public sources, about 40 minutes on 4 cores
+sh tools/get-city.sh     # 313 MB of baked city, checksum verified
 npm run build
 npm start                # http://localhost:8787
 ```
 
-There is no downloadable Rio city release yet, so the first run needs the bake. It fetches OpenStreetMap, Overture, the IPP building
-survey and elevation model, Meta's canopy height and the SMTR timetable (about 4 GB in `.geo/`) and writes 330 MB of tiles to
-`web/public/city`. Once you have baked it, `sh tools/pack-city.sh` packs it for `tools/get-city.sh` to download elsewhere.
+**Rebuild the city yourself** instead of downloading it: `npm run bake`. It fetches OpenStreetMap, Overture, the IPP building
+survey and elevation model, Meta's canopy height and the SMTR timetable (about 4 GB in `.geo/`), takes about 40 minutes on 4 cores
+and 12 GB of memory, and writes 330 MB of tiles to `web/public/city`. Needs [uv](https://docs.astral.sh/uv/) and curl.
+`sh tools/pack-city.sh` then packs it and pins its checksum in `deploy/city.env` for a new release.
 
 No keys are needed. `npm run dev` gives hot reload on port 5173.
 
