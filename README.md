@@ -38,7 +38,7 @@ Every item shows its source, its age, and whether it is *observed, estimated, sc
 Needs Node 20 or newer, and for the city bake [uv](https://docs.astral.sh/uv/), curl, about 6 GB of disk and 12 GB of memory.
 
 ```sh
-git clone <this repository> living-rio && cd living-rio
+git clone https://github.com/JoaoCarabetta/livingrio && cd livingrio
 npm install
 npm run bake             # builds the city from public sources, about 40 minutes on 4 cores
 npm run build
