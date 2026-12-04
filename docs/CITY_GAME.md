@@ -266,23 +266,29 @@ A neighbourhood filter already exists.
 
 ## 9. Data plumbing
 
-- **A `stats` bake step** (Python, next to `tools/bake`):
-  - fetches the census, IPP, GeoRio and data.rio tables
-  - writes `city/stats/`: the id rasters, one value file per view, a `bairros.json` with every card figure and
-    rank, and a manifest with each view's legend text, ramp, source, year and licence
-  - registers every source in `registry/` as `baked`, so the Sources drawer lists them
+- **A `stats` bake step** (`tools/stats`, Python; built, census only so far):
+  - takes census tracts, people, homes and ages through Evidence (`tracts_2022.sql`), and what Evidence lacks
+    (neighbourhood and type of each tract, vacant homes, income) from IBGE's own files
+  - writes `web/static/stats/`: the id texture, `tracts.json`, `bairros.json`, `city.json` and a manifest with
+    the texture frame, sources and release dates. Legend text and ramps live with the view definitions in
+    `web/src/ui/views.ts`
+  - registers both sources in `registry/` as `baked`, so the Sources drawer lists them
+  - still to add: IPP, GeoRio and data.rio tables (green cover, risk, services)
 - **A server endpoint `api/series`:** aggregates the recorded history into the chart series, in cacheable
   five-minute blocks like `api/history`.
 - **New live adapters** for problems and headlines: COR feed, INMET CAP, Águas do Rio, Prefeitura feed.
 
 ## 10. Build order
 
-1. **Views foundation and neighbourhood cards.**
-   - The stats bake (Census 2022 tracts and bairros), id rasters, the view engine (area and building), legend,
-     hover values.
-   - First views: population density, building height, land use, green cover, transit reach.
-   - The neighbourhood card.
-2. **Vitals strip, problems list, city panel.**
+1. **Views foundation and neighbourhood cards.** Built (December 2026):
+   - The stats bake (Census 2022 tracts and bairros), id texture, the view engine (area, building height,
+     land use), legend, hover values.
+   - Views: population density, children, older people, median age, people per home, household income,
+     empty homes, favelas, building height, land use. Green cover and transit reach are still to come.
+   - The neighbourhood card: every figure is a button that shows it on the map, with the city value and rank.
+2. **Vitals strip, problems list, city panel.** Built: the strip shows the city's headline figures, buses
+   reporting now and alerts in force; the city panel adds what needs attention now (alerts, feeds not reporting)
+   and the highest and lowest neighbourhoods for the current view.
 3. **Statistics:** `api/series`, the chart panel, CSV.
 4. **More views and feeds:**
    - services (schools, health) and risk (landslide, flood, sirens)
@@ -291,6 +297,9 @@ A neighbourhood filter already exists.
 5. **Phone pass**, contextual views, road colouring once a traffic key exists.
 
 ## 11. Open questions
+
+The first build went with the recommended answers: a muted grey city, census tracts on the map with a switch to
+neighbourhoods, English, and no visitor milestones. Each can still change.
 
 1. **Look of the views:** a muted mid-grey city that keeps day and night (recommended), or a flat light
    "blueprint"?

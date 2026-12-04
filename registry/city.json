@@ -211,5 +211,53 @@
     "adapter": "tools/bake/rasters.py",
     "auth": "none",
     "pricing": "free"
+  },
+  {
+    "id": "ibge-census-2022-evidence",
+    "name": "Census 2022 tracts: boundaries, people, homes and ages",
+    "provider": "IBGE, mirrored by Base dos Dados, queried through Evidence",
+    "category": "demographics",
+    "docs": "https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/",
+    "endpoint": "Evidence table urn:table:bdd:br_ibge_censo_2022.setor_censitario (BigQuery basedosdados.br_ibge_censo_2022.setor_censitario)",
+    "dataType": "SQL result downloaded as CSV, tract polygons as WKT",
+    "coverage": "Rio de Janeiro municipality, 13,782 census tracts",
+    "rateLimit": "per-query and monthly budget caps set in Evidence",
+    "updateFrequency": "static (census day 1 August 2022)",
+    "observedLatency": "about 10 s for the query",
+    "license": "IBGE public statistics, reusable with credit to IBGE (Evidence lists the mirror's licence as unknown)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "13,782 tracts, 6,211,223 people: matches IBGE's own tract file person for person; 360 MB scanned, $0.002"
+    },
+    "limitations": "Evidence holds the preliminary release (2025-02-13). Age bands are suppressed in very small tracts; median age is estimated from five- and ten-year bands. 42 tracts are smaller than one 20 m pixel of the map texture and do not show on the map, though they count in every total.",
+    "adapter": "tools/stats/build_stats.py, tools/stats/tracts_2022.sql",
+    "auth": "Evidence account; queries are billed to the organisation's balance",
+    "pricing": "about $0.002 per run"
+  },
+  {
+    "id": "ibge-census-2022-files",
+    "name": "Census 2022 tract aggregates: neighbourhood, tract type, vacant homes and household-head income",
+    "provider": "IBGE",
+    "category": "demographics",
+    "docs": "https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios_Rendimento_do_Responsavel/",
+    "endpoint": "https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/ (basic tract aggregates 2026-05-20; income by tract, neighbourhood and municipality 2026-05-08)",
+    "dataType": "zipped CSV, semicolon separated, Latin-1",
+    "coverage": "Brazil, filtered to Rio de Janeiro (13,782 tracts, 162 neighbourhoods)",
+    "rateLimit": "n/a",
+    "updateFrequency": "static, with occasional corrected releases",
+    "observedLatency": "n/a",
+    "license": "IBGE public statistics, reusable with credit to IBGE",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-04",
+      "result": "162 neighbourhoods match the city's list (three spelled differently); 388,344 vacant homes; 13,474 tracts carry income, city median R$2,001"
+    },
+    "limitations": "Fetched directly because Evidence does not hold these tables yet. Income is that of the person responsible for each home, among those with an income, and is suppressed in small tracts. Neighbourhood and city income come from IBGE's own aggregates, not from summing tracts.",
+    "adapter": "tools/stats/build_stats.py",
+    "auth": "none",
+    "pricing": "free"
   }
 ]

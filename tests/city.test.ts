@@ -43,6 +43,15 @@ describe.skipIf(!existsSync(city + '/meta.json'))('baked city', () => {
   it('raises Pão de Açúcar and Corcovado above Copacabana beach', () => { const z = gunzipSync(readFileSync(city + '/height.bin.gz')), h = decodeHeight(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, meta.gw, meta.gh), at = (lat: number, lon: number) => h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16, peak = (lat: number, lon: number) => { let m = -1e9; for (let dy = -250; dy <= 250; dy += 25) for (let dx = -250; dx <= 250; dx += 25) m = Math.max(m, at(lat + dy / 110750, lon + dx / 102550)); return m; }; expect(peak(-22.9486, -43.1572)).toBeGreaterThan(370); expect(peak(-22.9519, -43.2105)).toBeGreaterThan(680); expect(at(-22.9711, -43.1863)).toBeLessThan(10); });
 });
 
+describe('census stats', () => {
+  const dir = ROOT + 'web/static/stats/', J = (f: string) => JSON.parse(readFileSync(dir + f, 'utf8'));
+  const city = J('city.json'), hoods = J('bairros.json'), t = J('tracts.json'), man = J('manifest.json');
+  it('adds up: tracts to neighbourhoods to the city', () => { const sum = (a: number[]) => a.reduce((s, x) => s + (x ?? 0), 0); expect(city.pop).toBe(6211223); expect(sum(t.pop)).toBe(city.pop); expect(sum(hoods.map((h: any) => h.pop))).toBe(city.pop); expect(sum(hoods.map((h: any) => h.homes))).toBe(city.homes); expect(t.pop.length).toBe(man.tracts); });
+  it('uses the neighbourhoods the app draws', () => { expect(hoods.length).toBe(162); expect(new Set(t.h).size).toBe(162); expect(Math.max(...t.h)).toBe(161); if (existsSync(ROOT + 'web/public/city/meta.json')) expect(hoods.map((h: any) => h.n)).toEqual(JSON.parse(readFileSync(ROOT + 'web/public/city/meta.json', 'utf8')).hoods.map((h: any) => h.n)); });
+  it('keeps figures plausible', () => { expect(city.inc).toBeGreaterThan(1000); expect(city.inc).toBeLessThan(5000); expect(city.age).toBeGreaterThan(30); expect(city.age).toBeLessThan(45); const cop = hoods.find((h: any) => h.n === 'Copacabana'); expect(cop.pop / cop.km2).toBeGreaterThan(20000); expect(cop.o60 / cop.aged).toBeGreaterThan(city.o60 / city.aged); });
+  it('has a texture the size the manifest says', () => { const b = readFileSync(dir + 'ids.png'); expect(b.subarray(1, 4).toString()).toBe('PNG'); expect([b.readUInt32BE(16), b.readUInt32BE(20)]).toEqual([man.frame.w, man.frame.h]); });
+});
+
 describe('intelligence', () => {
   const now = Date.now(), ev = (id: string, o: Partial<CityEvent>): CityEvent => ({ id, kind: 'traffic', source: 'tomtom-incidents', title: 'Closure: Avenida Brasil', t: now - 6e5, severity: 0, basis: 'observed', props: {}, lat: -22.87, lon: -43.25, ...o }), v = (id: string, o: Partial<Entity>): Entity => ({ id, kind: 'bus', source: 'rio-buses', label: 'Route 474', lat: -22.97, lon: -43.19, t: now, basis: 'observed', props: {}, ...o });
   const run = (f: (s: Store) => void) => { const s = new Store(); f(s); new Intelligence(s, null).tick(now); return [...s.observations.values()]; };

@@ -53,7 +53,18 @@ void main(){
   ${'' /* winter */}
   float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
-  vec3 c=lit(alb,N,vW,1.);
+  ${'' /* data views: the ground turns grey, areas take their data colour, streets stay readable through it */}
+  vec3 vdat=vec3(0.);
+  if(uViewK>.001){
+    vec3 tgt=vGrey(alb); bool wet=m==37||m==26; if(wet) tgt=vec3(.13,.17,.21);
+    if(uView>2.5){ vec3 lu=vec3(-1.);
+      if(m==10) lu=vec3(.79,.35,0.); else if(m==11||m==17) lu=vec3(0.,.17,.45); else if(m==12||m==14) lu=vec3(.60,.19,.40); else if(m==13) lu=vec3(.87,.80,.12); else if(veg) lu=vec3(0.,.35,.17); else if(m==15) lu=vec3(.67,.11,0.); else if(m==7) lu=vec3(.80,.74,.55);
+      if(lu.x>=0.){ float k=road>.5?0.:.85; tgt=mix(tgt,lu,k); vdat=lu*k; }
+    } else if(uView<1.5&&!wet){ float e,hd; vec4 d=viewAt(vW.xz,e,hd); float k=d.a*(road>.5?.5:.9); tgt=mix(tgt,d.rgb,k); vdat=d.rgb*k;
+      tgt=mix(tgt,vec3(.85),e*smoothstep(5.,14.,px)*.55); if(uViewHood>.5&&abs(hd-uViewHood)>.5){ tgt*=.5; vdat*=.3; } }
+    alb=mix(alb,tgt,uViewK); emit*=1.-.6*uViewK;
+  }
+  vec3 c=lit(alb,N,vW,1.); c+=vdat*uNight*.22*uViewK;
   if(uWet>.02&&!veg&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(road>.5?1.:.35); }
   ${'' /* street lamps */}
   if(road>.5&&m!=33&&m!=34&&uLamps>.01){

@@ -2,7 +2,7 @@
 
 Generated 2026-12-03 15:20 UTC by `npm run registry` from `registry/*.json` and a running server. Do not edit by hand; edit the registry.
 
-**53 sources investigated.** 27 integrated with no credentials, 11 integrated but waiting for a key, 9 baked into the city, 0 verified but not integrated, 0 restricted by terms or access, 6 unavailable, 0 rejected. At generation time 26 adapters were healthy and 1 were failing.
+**55 sources investigated.** 27 integrated with no credentials, 11 integrated but waiting for a key, 11 baked into the city, 0 verified but not integrated, 0 restricted by terms or access, 6 unavailable, 0 rejected. At generation time 26 adapters were healthy and 1 were failing.
 
 Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulated*. "Age" is how old the newest observation was when we last heard from the source. Full fields (endpoints, limits, licenses, caveats) are in the registry files and in the app under data sources.
 
@@ -54,13 +54,15 @@ Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulat
 | [OpenStreetMap edits in Rio](https://wiki.openstreetmap.org/wiki/API_v0.6) | OpenStreetMap | live | ok | 6 h | 0.5 to 0.7 s; newest 90… | ODbL | Editor names dropped, comments redacted, large changesets skipped. |
 | [Wikipedia (pt) articles about Rio places, recently edited](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) | Wikimedia | live | ok | – | 478 ms | CC BY-SA 4.0 | Wikimedia gives 200 requests/min only to clients whose User-Agent carries contact details. Ours deliberately has none, so the adapter stays… |
 
-## Baked into the city (9)
+## Baked into the city (11)
 
 | Source | Provider | License | Result | Limitations |
 |---|---|---|---|---|
 | [OpenStreetMap (state of Rio de Janeiro extract)](https://download.openstreetmap.fr/extracts/south-america/brazil/southeast/) | OpenStreetMap contributors via openstre… | ODbL 1.0 | roads, rail, parks, water, POIs; metro, VLT, SuperVia, tram, Corcovado railway and ferry routes | Street lights are not mapped widely, so lamps are placed procedurally every 34 m on main roads (illustrative). |
 | [Neighbourhood limits (Limite de Bairros)](https://www.data.rio/) | Instituto Pereira Passos (IPP) | data.rio open data, CC BY 4.0 | 162 features | None noted. |
 | [Rio building parts (Quadras, Lotes e Edificações)](https://www.data.rio/) | Instituto Pereira Passos (IPP), Prefeit… | data.rio open data, CC BY 4.0 | 2,295,822 parts downloaded; 2,164,452 kept after dropping awnings, shafts and site works | Survey of 2013: newer towers (e.g. in Barra and Porto Maravilha) may be missing or shorter; OSM/Overture fill the gaps outside it… |
+| [Census 2022 tract aggregates: neighbourhood, tract type, vacant homes and household-head income](https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/Agregados_por_Setores_Censitarios_Rendimento_do_Responsavel/) | IBGE | IBGE public statistics, reusable with credit to I… | 162 neighbourhoods match the city's list (three spelled differently); 388,344 vacant homes; 13,474 tracts carry income, city medi… | Fetched directly because Evidence does not hold these tables yet. Income is that of the person responsible for each home, among t… |
+| [Census 2022 tracts: boundaries, people, homes and ages](https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/) | IBGE, mirrored by Base dos Dados, queri… | IBGE public statistics, reusable with credit to I… | 13,782 tracts, 6,211,223 people: matches IBGE's own tract file person for person; 360 MB scanned, $0.002 | Evidence holds the preliminary release (2025-02-13). Age bands are suppressed in very small tracts; median age is estimated from … |
 | [Overture Maps base: water](https://docs.overturemaps.org/guides/base/) | Overture Maps Foundation | ODbL 1.0 | used in the Rio bake | Inland water in use comes from OSM directly |
 | [Overture Maps buildings](https://docs.overturemaps.org/guides/buildings/) | Overture Maps Foundation | ODbL 1.0 | used in the Rio bake | Heights where untagged come from LiDAR or an estimate |
 | [Terrain Tiles (Terrarium)](https://registry.opendata.aws/terrain-tiles/) | Mapzen / AWS Open Data | Open, attribution required | used in the Rio bake | Coarser; used only where LiDAR has gaps |

@@ -11,6 +11,8 @@ export const U = {
   uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), uWave: f(0.4),
   uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0),
+  // data views (see engine/views.ts): 0 off, 1 areas from the id texture, 2 building height, 3 land use; uViewK fades a view in and out
+  uView: f(0), uViewK: f(0), uViewBy: f(0), uViewHood: f(0), uViewBox: { value: new THREE.Vector4(0, 0, 1, 1) }, uViewIds: { value: null as THREE.Texture | null }, uViewCol: { value: null as THREE.Texture | null },
 };
 
 export const COMMON_FRAG = /* glsl */ `
@@ -18,6 +20,7 @@ precision highp float; precision highp sampler2D; precision highp sampler2DShado
 uniform vec3 uSunDir,uSunCol,uSkyCol,uGndCol,uHorizon,uZenith,uFogCol,uMoonDir;
 uniform float uFogDen,uHaze,uFocusDist,uNight,uLamps,uTime,uHour,uWet,uSnow,uLeaf,uAutumn,uSpring,uGrass,uShadowOn,uShadowTexel,uShadowWorld,uCloud,uXray,uPx,uMoon,uFlash,uPlain,uTraffic,uTrafficOn,uTide,uWave,uRefl,uReflOn;
 uniform vec2 uCloudOff,uWind; uniform vec4 uHeightBox;
+uniform float uView,uViewK,uViewBy,uViewHood; uniform vec4 uViewBox; uniform sampler2D uViewIds,uViewCol;
 uniform sampler2DShadow uShadowMap; uniform sampler2D uNoise,uHeight; uniform mat4 uShadowMat;
 // true where a 4 km far tile must give way to a loaded 1 km tile. Integer maths, because floating-point powers of two are not exact on every GPU.
 bool farMasked(vec2 L,float mask){ vec2 c=floor((vec2(L.x,-L.y)+2000.)/1000.); if(c.x<0.||c.x>3.||c.y<0.||c.y>3.) return false; int b=int(c.y)*4+int(c.x); return ((int(mask+.5)>>b)&1)==1; }
@@ -56,6 +59,23 @@ vec3 fog(vec3 c, vec3 wp, vec3 cam){
   vec4 b=uHeightBox; float e=min(wp.x-b.x-700.,min(wp.z-b.y-1200.,b.y+b.w-1700.-wp.z)); e-=(noise(wp.xz*.00017)-.5)*2600.; f=max(f,1.-smoothstep(-200.,3000.,e)); float east=b.x+b.z-wp.x; f=max(f,1.-smoothstep(-30000.,3000.,east));
   return mix(c,uFogCol,clamp(f,0.,1.));
 }
+// ---- data views. ids texture: R*256+G = tract, B = neighbourhood; colour texture: one texel per id, .a = how much to show
+ivec2 vwId(ivec2 p){ ivec3 q=ivec3(texelFetch(uViewIds,p,0).rgb*255.+.5); return ivec2(q.x*256+q.y,q.z); }
+vec4 vwCol(int id){ return id<=0?vec4(0.):texelFetch(uViewCol,ivec2(id%128,id/128),0); }
+// data colour at a ground point, blended across texel edges so areas meet softly. edge = 1 on neighbourhood borders; hood = neighbourhood index + 1
+vec4 viewAt(vec2 xz,out float edge,out float hood){
+  ivec2 S=textureSize(uViewIds,0),M=S-1; vec2 g=vec2((xz.x-uViewBox.x)/uViewBox.z,(uViewBox.y+uViewBox.w+xz.y)/uViewBox.w)*vec2(S)-.5;
+  ivec2 i=ivec2(floor(g)); vec2 f=g-floor(g);
+  ivec2 a=vwId(clamp(i,ivec2(0),M)),b=vwId(clamp(i+ivec2(1,0),ivec2(0),M)),c=vwId(clamp(i+ivec2(0,1),ivec2(0),M)),d=vwId(clamp(i+ivec2(1,1),ivec2(0),M));
+  bool by=uViewBy>.5; vec4 A=vwCol(by?a.y:a.x),B=vwCol(by?b.y:b.x),C=vwCol(by?c.y:c.x),D=vwCol(by?d.y:d.x);
+  A.rgb*=A.a; B.rgb*=B.a; C.rgb*=C.a; D.rgb*=D.a; vec4 s=mix(mix(A,B,f.x),mix(C,D,f.x),f.y);
+  edge=(a.y!=b.y||a.y!=c.y||a.y!=d.y)?1.:0.; hood=float(f.y<.5?(f.x<.5?a.y:b.y):(f.x<.5?c.y:d.y));
+  return s.a>.002?vec4(s.rgb/s.a,s.a):vec4(0.);
+}
+// viridis (perceptually even, readable with colour-blindness), returned in linear light like every albedo here
+vec3 vRamp(float t){ t=clamp(t,0.,1.); vec3 c=vec3(.2777,.0054,.3341)+t*(vec3(.1051,1.4046,1.3846)+t*(vec3(-.3309,.2148,.0951)+t*(vec3(-4.6342,-5.7991,-19.3324)+t*(vec3(6.2283,14.1799,56.6906)+t*(vec3(4.7764,-13.7451,-65.3530)+t*vec3(-5.4355,4.6459,26.3124)))))); return pow(clamp(c,0.,1.),vec3(2.2)); }
+// the city goes quiet so the data can speak: mid grey, keeping light and shade
+vec3 vGrey(vec3 alb){ return vec3(dot(alb,vec3(.3,.55,.15))*.5+.27); }
 vec3 terrainN(vec2 xz,float k){
   vec2 uv=(xz-uHeightBox.xy)/uHeightBox.zw, e=1./vec2(textureSize(uHeight,0));
   float l=texture(uHeight,uv-vec2(e.x,0.)).r,r=texture(uHeight,uv+vec2(e.x,0.)).r,d=texture(uHeight,uv-vec2(0.,e.y)).r,t=texture(uHeight,uv+vec2(0.,e.y)).r;

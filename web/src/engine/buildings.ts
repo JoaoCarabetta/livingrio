@@ -66,8 +66,14 @@ void main(){
   if(tint==6){ alb=vec3(.92,.92,.94); emit=mix(vec3(1.,.96,.92),vec3(1.,.12,.08),smoothstep(.22,.3,abs(vH/max(H,1.)-.55)))*uLamps*1.4; }
   if(st==8){ ao=.95; if(up>.93){ alb=mix(alb,vec3(.235,.235,.24),.72); emit+=vec3(1.,.72,.42)*uLamps*.12*(.6+.8*noise(vP.xz*.02)); } else emit+=vec3(1.,.8,.55)*uLamps*(tint==9?.09:.03); }
   if(uPlain>0.){ vec3 pc=up>.32?vec3(.80,.78,.73):vec3(.72,.70,.65); alb=mix(alb,pc,uPlain); spec*=1.-uPlain; }
+  ${'' /* data views: plain massing, coloured by the area under it or by its own height */}
+  vec3 vdat=vec3(0.);
+  if(uViewK>.001){ vec3 tgt=up>.32?vec3(.62,.61,.58):vec3(.52,.51,.49);
+    if(uView<1.5){ float e,hd; vec4 d=viewAt(vW.xz,e,hd); tgt=mix(tgt,d.rgb,d.a*.92); vdat=d.rgb*d.a; if(uViewHood>.5&&abs(hd-uViewHood)>.5){ tgt*=.5; vdat*=.3; } }
+    else if(uView<2.5&&st!=8){ vec3 hc=vRamp(log2(max(H,3.)/3.)/log2(50.)); tgt=mix(tgt,hc,.95); vdat=hc; }
+    alb=mix(alb,tgt,uViewK); spec*=1.-uViewK; emit*=1.-.75*uViewK; }
   float sn=uSnow*smoothstep(.45,.8,up)*(st==8?.3:.94); alb=mix(alb,vec3(.88,.90,.94),sn); alb*=1.-.2*uWet*(1.-sn);
-  vec3 c=lit(alb,N,vW,ao);
+  vec3 c=lit(alb,N,vW,ao); c+=vdat*uNight*.22*uViewK;
   if(spec>.01){ vec3 R=reflect(-V,N); float fr=.06+.82*pow(1.-max(dot(N,V),0.),4.); vec3 s=sky(vec3(R.x,max(R.y,.02),R.z)); float skyK=mix(.55,1.,smoothstep(-.1,.4,R.y)); s=mix(uGndCol*1.2,s,skyK);
     c=mix(c,s*(.75+.25*r3),spec*fr*(st==5?.95:.6)); c+=uSunCol*pow(max(dot(R,uSunDir),0.),90.)*spec*.55*(1.-uCloud); }
   c+=emit*1.15;

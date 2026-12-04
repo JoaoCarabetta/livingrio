@@ -34,6 +34,18 @@
 5. `codec` rewrites every section as per-component deltas, zigzag and byte planes before gzip. That cuts the city by more than half,
    losslessly, and decodes in a worker in about 0.2 ms a tile.
 
+## Stats (`tools/stats`, Python)
+
+`build_stats.py` turns the 2022 census into what the views and cards read, in `web/static/stats/` (committed, about 2 MB):
+- Tract boundaries, people, homes and age bands come through **Evidence**: `tracts_2022.sql` runs on its copy of the census (Base
+  dos Dados on BigQuery, $0.002 a run) and the result is downloaded as CSV into `.geo/stats/`. Evidence does not hold the
+  newer IBGE files yet, so each tract's neighbourhood, type (favela, barracks...), vacant homes and household-head income are read
+  from IBGE's own releases, fetched into the same folder.
+- `ids.png`: the tracts drawn into a 4096 × 1974 texture (20 m pixels) over the city grid, R·256+G = tract, B = neighbourhood.
+- `tracts.json` (one array per figure), `bairros.json` and `city.json` (sums of tracts; median age from summed bands; income from
+  IBGE's own neighbourhood and city aggregates), `manifest.json` (texture frame, sources, release dates).
+The 162 IBGE neighbourhoods are the IPP list the app already draws; three are spelled differently and are matched by alias.
+
 Local frame: metres east and south of 22.9068 S, 43.1729 W (Centro), y up (`shared/geo.ts` mirrors `tools/bake/geo.py`).
 Vertices are `SNORM16×4` + `UNORM8×4`, 12 bytes. Normalized formats matter: non-normalized ones are converted on the CPU by D3D and
 Metal drivers and cost a factor of ten. Normals come from screen-space derivatives.
@@ -59,6 +71,10 @@ Metal drivers and cost a factor of ten. Normals come from screen-space derivativ
   the display's full resolution. The canvas always matches the display; a pixel budget per tier decides the internal size.
 - **device**: four tiers set reach, density and the pixel budget. The frame loop sheds internal resolution in small steps before
   it ever drops a tier, and climbs back after a calm spell. Software rendering, missing WebGL 2 and repeated context loss get a film.
+- **views** (`ui/views.ts` with hooks in the ground, building and tree shaders): one variable at a time over a grey city. Area views
+  look each ground or wall point up in the tract texture, blend the four nearest texels so areas meet softly, and colour by rank
+  (viridis). Building height is coloured in the building shader; land use from the baked ground materials. The texture and tract
+  table load on first use; city and neighbourhood figures load at start for the vitals strip and the cards.
 - The shadow map is fixed in the world and redrawn only when the view, the sun or the loaded city changes.
 
 ## Live client (`web/src/live`)

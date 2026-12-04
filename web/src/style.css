@@ -32,3 +32,51 @@ input[type=search]{width:100%;padding:8px 0;border-bottom:1px solid var(--line);
 .rm-mono .panel{--ink:#8dffad;--dim:#8dffadb3;--faint:#8dffad75;--line:#8dffad2e;--acc:#c9ffd6;--serif:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:var(--ink);background:#030b06eb;box-shadow:0 0 0 1px #8dffad26,0 0 26px #1eff6a1f;text-shadow:0 0 7px #3dff7059;transition:background .5s,color .5s}.rm-mono .panel h2{font-size:17px;font-weight:400}
 .rm-overlay::after{content:'';position:fixed;inset:0;z-index:9;pointer-events:none;background:repeating-linear-gradient(to bottom,#0000 0 2px,#0000003d 2px 3px),radial-gradient(125% 95% at 50% 50%,#0000 58%,#00140766);animation:show .7s ease-out both}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* the city in numbers: vitals strip, view legend, value under the pointer, figure rows */
+.vitals{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border-radius:11px;background:var(--bg);max-width:calc(100vw - 640px);overflow-x:auto;scrollbar-width:none}
+.vitals::-webkit-scrollbar{display:none}
+.vitals button{display:flex;flex-direction:column;align-items:flex-start;padding:3px 10px 4px;border-radius:8px;white-space:nowrap;line-height:1.2}
+.vitals b{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.vitals span{font-size:10.5px;color:var(--faint)}
+.vitals button:hover{background:#f2eee512}
+.vitals button.on{background:#f2eee51a}
+.vitals button.on b{color:var(--acc)}
+.vitals .vc b{font:500 14px/1.1 var(--serif)}
+.vitals .warn b{color:#ffb59e}
+.vlegend{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(380px,calc(100vw - 32px));background:var(--bg);border-radius:13px;padding:13px 17px 12px;animation:slide .22s ease-out}
+body:has(.tbar:not([hidden])) .vlegend{bottom:72px}
+.vlegend .dh{margin-bottom:3px}
+.vlegend .say{color:var(--dim);font-size:12.5px;margin-bottom:9px}
+.vlegend .note{margin-top:4px}
+.vlegend .chips{margin-top:9px}
+.vlegend .prov{margin-top:8px}
+.ramp{padding-bottom:16px;position:relative}
+.ramp .bar{height:9px;border-radius:3px;position:relative}
+.ramp .bar .city{position:absolute;top:-3px;width:2px;height:15px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #0008;border-radius:1px}
+.ramp .ticks{position:relative;height:14px;margin-top:3px}
+.ramp .ticks span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ramp .ticks span:first-child{transform:none}
+.ramp .ticks span:last-child{transform:translateX(-100%)}
+.sw{display:flex;flex-wrap:wrap;gap:3px 13px;font-size:12px;color:var(--dim)}
+.sw i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.vtip{position:fixed;left:0;top:0;pointer-events:none!important;background:#15191ef2;border-radius:7px;padding:4px 9px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:5}
+.vrows{margin:2px -6px 0}
+.vrow{display:grid;grid-template-columns:96px auto 1fr;gap:8px;align-items:baseline;width:100%;padding:3px 6px;border-radius:6px}
+.vrow span{color:var(--faint)}
+.vrow b{font-weight:550;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vrow em{font-style:normal;color:var(--faint);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
+.vrow:hover{background:#f2eee50f}
+.vrow:hover b{color:var(--acc)}
+.vrow.on{background:#f2eee514}
+.vrow.on b{color:var(--acc)}
+.vpick{display:flex;justify-content:space-between;gap:10px;width:100%;padding:4px 0;color:var(--dim)}
+.vpick em{font-style:normal;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.vpick:hover,.vpick.on{color:var(--ink)}
+.vpick.on span{color:var(--acc)}
+.rank button{display:flex;justify-content:space-between;gap:12px;width:100%;padding:3px 0}
+.rank em{font-style:normal;color:var(--faint);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rank button:hover span{color:var(--acc)}
+.ambient .vitals,.ambient .vlegend{opacity:0;pointer-events:none!important}
+@media(max-width:1180px){.vitals{display:none}}
+@media(max-width:760px){.vlegend{bottom:12px}body:has(.panel:not([hidden])) .vlegend{display:none}}
